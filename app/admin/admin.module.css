@@ -1,0 +1,427 @@
+/* Sign in and setup note */
+
+.gate {
+  max-width: 368px;
+  margin: 0 auto;
+  padding: clamp(96px, 24vh, 220px) 24px 96px;
+}
+
+.gateTitle {
+  margin-bottom: 24px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.gateForm {
+  display: grid;
+  gap: 16px;
+}
+
+/* Top bar */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.barInner {
+  display: flex;
+  align-items: center;
+  gap: 8px 20px;
+  max-width: calc(var(--column) + 48px);
+  min-height: 64px;
+  margin: 0 auto;
+  padding: 12px 24px;
+  font-size: 14px;
+}
+
+.barInner a {
+  flex-shrink: 0;
+  text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.barInner a:hover {
+  text-decoration-color: currentColor;
+}
+
+.status {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  line-height: 1.4;
+  text-align: right;
+}
+
+/* Page */
+
+/* Keeps a focused field clear of the sticky bar. */
+.page :is(input, textarea, button) {
+  scroll-margin: 120px 0 40px;
+}
+
+.page {
+  max-width: calc(var(--column) + 48px);
+  margin: 0 auto;
+  padding: 64px 24px 160px;
+}
+
+.section {
+  margin-top: 72px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.heading {
+  font-weight: 600;
+}
+
+.note {
+  color: var(--muted);
+}
+
+.undo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* Entries */
+
+.entries {
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  border-top: 1px solid var(--line);
+}
+
+.entry:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.entryName {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.toggle:hover .entryName {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.entryDate {
+  flex-shrink: 0;
+  max-width: 45%;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.body,
+.fields {
+  display: grid;
+  gap: 20px;
+}
+
+.body {
+  padding: 8px 0 28px;
+}
+
+.body[hidden] {
+  display: none;
+}
+
+/* Fields */
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 20px 16px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field label,
+.group legend {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.field input:not([type="file"]),
+.field textarea,
+.linkRow input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--ink) 48%, var(--bg));
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+}
+
+.field textarea {
+  min-height: 96px;
+  resize: vertical;
+  field-sizing: content;
+}
+
+.field .tall {
+  min-height: 300px;
+}
+
+.linkRow input::placeholder {
+  color: var(--muted);
+}
+
+.group {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.linkActions {
+  display: flex;
+  gap: 16px;
+}
+
+.linkRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  width: 100%;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.pageHead {
+  margin-top: 20px;
+}
+
+.pageHead h4 {
+  font: inherit;
+  font-weight: 500;
+}
+
+/* Photos */
+
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 32px 24px;
+  width: 100%;
+  padding: 0;
+  list-style: none;
+}
+
+.photo {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.frame {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--line);
+}
+
+.frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cover {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 13px;
+}
+
+.thumb {
+  flex-shrink: 0;
+  align-self: center;
+  width: 60px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+/* Buttons */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.quiet {
+  flex-shrink: 0;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.quiet:hover:not(:disabled) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.quiet:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.outline {
+  justify-self: start;
+  margin-top: -12px;
+}
+
+.danger,
+.error {
+  color: var(--danger);
+}
+
+.error {
+  font-size: 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.error:empty {
+  display: none;
+}
+
+.primary {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.primary:disabled,
+.primary[aria-disabled="true"] {
+  background: var(--line);
+  color: var(--muted);
+  cursor: default;
+}
+
+.gateForm .primary {
+  padding: 11px 16px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .barInner {
+    flex-wrap: wrap;
+    gap: 4px 20px;
+  }
+
+  .barInner form {
+    margin-left: auto;
+  }
+
+  /* The state text gets its own line, so a long error never squeezes the buttons. */
+  .status {
+    flex-basis: 100%;
+    order: 1;
+    text-align: left;
+  }
+
+  .status:empty {
+    display: none;
+  }
+
+  .linkRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .linkRow + .linkRow {
+    margin-top: 12px;
+  }
+}

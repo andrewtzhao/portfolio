@@ -1,0 +1,123 @@
+{
+  "name": "Andrew Zhao",
+  "intro": "I'm an engineer who likes building things. This is sample text, so swap in a sentence or two about what you work on.",
+  "links": [
+    {
+      "label": "GitHub",
+      "url": "https://github.com/"
+    },
+    {
+      "label": "Resume",
+      "url": "https://example.com/resume.pdf"
+    },
+    {
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/"
+    },
+    {
+      "label": "Email",
+      "url": "mailto:you@example.com"
+    }
+  ],
+  "projects": [
+    {
+      "id": "sample-1",
+      "title": "Sample robot arm",
+      "year": "2026",
+      "summary": "Say what you built and how well it worked, in one or two sentences.",
+      "role": "What you did on the team",
+      "tools": "SolidWorks, Python, 3D printing",
+      "body": "## The problem\nWhat needed fixing, and who had the problem. Two or three sentences is enough.\n\n## What I did\nThe choices you made and why you made them. If it was a team project, say which parts were yours.\n\n- One hard part and how you solved it\n- Something you tried that failed\n\n## How it turned out\nUse a number if you have one, like weight, cost, speed or test score.\n\n## What I learned\nOne thing you would do differently next time.",
+      "links": [
+        {
+          "label": "Code",
+          "url": "https://github.com/"
+        },
+        {
+          "label": "Video",
+          "url": "https://www.youtube.com/"
+        }
+      ],
+      "images": [
+        {
+          "src": "/uploads/sample-arm-1.svg",
+          "width": 1500,
+          "height": 1000,
+          "caption": "Sample drawing. Use a photo of the finished build here."
+        },
+        {
+          "src": "/uploads/sample-arm-2.svg",
+          "width": 1000,
+          "height": 1250,
+          "caption": "A close-up of one part"
+        },
+        {
+          "src": "/uploads/sample-arm-3.svg",
+          "width": 1000,
+          "height": 1250,
+          "caption": "How it goes together"
+        }
+      ]
+    },
+    {
+      "id": "sample-2",
+      "title": "Sample circuit board",
+      "year": "2025",
+      "summary": "The first photo you add is the cover. Pick the clearest one.",
+      "role": "Solo project",
+      "tools": "KiCad, C",
+      "body": "## The problem\nWhat needed fixing, and who had the problem.\n\n## What I did\nThe choices you made and why.\n\n## How it turned out\nWhat worked and what did not.",
+      "links": [],
+      "images": [
+        {
+          "src": "/uploads/sample-board-1.svg",
+          "width": 1500,
+          "height": 1000,
+          "caption": ""
+        },
+        {
+          "src": "/uploads/sample-board-2.svg",
+          "width": 1500,
+          "height": 1000,
+          "caption": "The case it fits in"
+        }
+      ]
+    },
+    {
+      "id": "sample-3",
+      "title": "Sample bridge",
+      "year": "2025",
+      "summary": "Three or four projects is plenty. Put the best one first.",
+      "role": "",
+      "tools": "",
+      "body": "",
+      "links": [],
+      "images": [
+        {
+          "src": "/uploads/sample-bridge-1.svg",
+          "width": 1500,
+          "height": 1000,
+          "caption": ""
+        }
+      ]
+    }
+  ],
+  "experience": [
+    {
+      "id": "sample-job-1",
+      "role": "Your role",
+      "company": "Sample company",
+      "dates": "2025 to now",
+      "description": "One line on what you did there.",
+      "url": ""
+    },
+    {
+      "id": "sample-job-2",
+      "role": "Your role",
+      "company": "Another sample company",
+      "dates": "2024",
+      "description": "One line on what you did there.",
+      "url": ""
+    }
+  ]
+}
