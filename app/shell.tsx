@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { sectionOrder } from "@/lib/projects";
-import { styleProps, type Style } from "@/lib/style";
-import type { Site, SiteImage } from "@/lib/types";
+import { fontFaces, styleProps, type Style } from "@/lib/style";
+import type { Site, SiteImage, Snippet } from "@/lib/types";
 import { CustomCode } from "./custom-code";
 import styles from "./site.module.css";
 
@@ -15,22 +15,35 @@ export function sectionNames(site: Site): { id: string; name: string }[] {
   });
 }
 
+/** Your own code for one kind of page. Styles and HTML always show, scripts only when `run` is on. */
+export function OwnCode({ code, page, run }: { code: Snippet[]; page: Exclude<Snippet["where"], "all">; run?: boolean }) {
+  const here = code.filter((s) => s.on && s.code.trim() && (s.where === "all" || s.where === page));
+  return here.map((s) => {
+    if (s.kind === "css") return <style key={s.id} dangerouslySetInnerHTML={{ __html: s.code.replace(/<\/(?=style)/gi, "<\\/") }} />;
+    if (s.kind === "html") return <div key={s.id} data-part="custom" dangerouslySetInnerHTML={{ __html: s.code }} />;
+    return run ? <CustomCode key={s.id} id={s.id} name={s.name} js={s.code} /> : null;
+  });
+}
+
 /** What every public page shares: the style, the menu and your own code. */
 export function Shell({
   site,
   style = site.style,
   banner = site.banner,
+  page,
+  run,
   children,
 }: {
   site: Site;
   style?: Style;
   banner?: SiteImage | null;
+  page: "home" | "projects";
+  run?: boolean;
   children: ReactNode;
 }) {
-  const { css, js } = site.code;
   return (
-    <div className={styles.frame} {...styleProps(style, banner)}>
-      {css && <style dangerouslySetInnerHTML={{ __html: css.replace(/<\/(?=style)/gi, "<\\/") }} />}
+    <div className={styles.frame} data-part="page" {...styleProps(style, banner)}>
+      {site.fonts.length > 0 && <style dangerouslySetInnerHTML={{ __html: fontFaces(site.fonts) }} />}
       {style.nav === "show" && (
         <nav className={styles.nav} aria-label="Menu" data-part="nav">
           <div className={styles.inner}>
@@ -49,7 +62,7 @@ export function Shell({
         </nav>
       )}
       {children}
-      {js && <CustomCode js={js} />}
+      <OwnCode code={site.code} page={page} run={run} />
     </div>
   );
 }

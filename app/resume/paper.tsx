@@ -10,7 +10,7 @@ import styles from "./resume.module.css";
 const plainUrl = (url: string) => url.replace(/^(mailto:|https?:\/\/(www\.)?)/, "").replace(/\/$/, "");
 
 /** These have nothing to print. */
-const SCREEN_ONLY = ["video", "live", "code"] as const;
+const SCREEN_ONLY = ["photo", "video", "audio", "file", "embed", "model", "button", "compare", "live", "code", "divider"] as const;
 
 type Show = (id: string, name: string) => ReactNode;
 
@@ -29,6 +29,7 @@ export function Paper({ site, tool, summary }: { site: Site; tool?: Show; summar
     if (id !== "projects" && id !== "experience") {
       const s = site.sections.find((x) => x.id === id);
       if (!s || (!tool && hidden.includes(id))) return null;
+      if (s.kind === "photos" || s.kind === "quotes" || s.kind === "numbers") return null;
       if (s.kind === "text" && !parseBlocks(s.text).some((b) => b.text.trim() && !SCREEN_ONLY.some((t) => t === b.type))) return null;
       if (s.kind !== "text" && !s.items.length) return null;
       return (
@@ -94,7 +95,7 @@ export function Paper({ site, tool, summary }: { site: Site; tool?: Show; summar
                 {tool?.(p.id, p.title)}
               </span>
             </div>
-            {p.summary && <div className={styles.points}><ul><li>{p.summary}</li></ul></div>}
+            {p.summary && <div className={styles.points}><ul><li><Rich text={p.summary} /></li></ul></div>}
           </article>
         ))}
       </section>

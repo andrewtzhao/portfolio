@@ -117,6 +117,25 @@ export function ModelViewer(props: {
     };
   }, [src, spin]);
 
+  // Your own scripts can turn it: el.dispatchEvent(new CustomEvent("model-set", { detail: { turn, apart } }))
+  const figure = useRef<HTMLElement>(null);
+  const turned = useRef(0);
+  useEffect(() => {
+    const el = figure.current;
+    const set = (e: Event) => {
+      const { turn, apart: open } = (e as CustomEvent<{ turn?: number; apart?: number }>).detail ?? {};
+      if (typeof open === "number") setApart(Math.max(0, Math.min(1, open)));
+      if (typeof turn === "number" && scene.current) {
+        scene.current.controls.autoRotate = false;
+        scene.current.turn(turn - turned.current, 0);
+        turned.current = turn;
+      }
+      draw.current();
+    };
+    el?.addEventListener("model-set", set);
+    return () => el?.removeEventListener("model-set", set);
+  }, []);
+
   const ready = values.length > 0;
   useEffect(() => {
     const s = scene.current;
@@ -129,7 +148,7 @@ export function ModelViewer(props: {
 
   if (failed) return <p className={styles.modelNote}>The 3D model could not load in this browser.</p>;
   return (
-    <figure className={styles.model} data-ready={ready || undefined} data-part="model">
+    <figure ref={figure} className={styles.model} data-ready={ready || undefined} data-part="model">
       <div
         ref={box}
         className={styles.modelBox}

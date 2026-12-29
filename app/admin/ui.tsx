@@ -10,9 +10,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { uploadFile } from "./actions";
+import type { BlockType } from "@/lib/blocks";
 import styles from "./admin.module.css";
-import { shrink } from "./shrink";
 
 export const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
@@ -25,6 +24,10 @@ type Ui = {
   /** Focuses the first usable element after the next render. */
   focus: (...ids: string[]) => void;
   onBusy: (busy: boolean) => void;
+  undo: () => void;
+  redo: () => void;
+  /** Adds to the write-up of the open project. */
+  writer: { current: ((type: BlockType, text?: string) => void) | null };
 };
 
 const UiContext = createContext<Ui | null>(null);
@@ -89,6 +92,37 @@ const PATHS = {
   shown: "M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
   auto: "M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18M12 8h7M12 12h9M12 16h7",
   sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19",
+  bold: "M7 4.5h6a3.5 3.5 0 0 1 0 7H7zM7 11.5h7a4 4 0 0 1 0 8H7z",
+  italic: "M10 4h8M6 20h8M14 4l-4 16",
+  underline: "M7 4v7a5 5 0 0 0 10 0V4M5 20h14",
+  strike: "M4 12h16M17 7.5C16.5 5.5 14.6 4 12 4 9 4 7 5.6 7 8c0 1.700 1 3 3 4M7 16.500c.5 2 2.500 3.500 5 3.500 3 0 5-1.600 5-4",
+  marker: "M4 20h16M7 16l-1-4 9-9 5 5-9 9zM12 6l5 5",
+  sup: "M4 7l8 11M12 7L4 18M16 5.500c0-1 .8-1.500 1.700-1.500S19.500 4.500 19.500 5.500C19.500 7 16 8 16 10h4",
+  sub: "M4 5l8 11M12 5L4 16M16 15.500c0-1 .8-1.500 1.700-1.500s1.800.5 1.800 1.500c0 1.500-3.500 2.500-3.500 4.500h4",
+  clear: "M6 5h13M12 5l-2 8M4 4l16 16M9 19h5",
+  step: "M10 6h10M10 12h10M10 18h10M4 4.500L5.500 4v4M4 11h2.500L4 14.500h2.500M4 17h2.500v3.500H4",
+  note: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  fold: "M8 9l4 4 4-4M4 4h16M4 20h16",
+  divider: "M3 12h18M6 6h12M6 18h12",
+  math: "M18 5H7l6 7-6 7h11",
+  audio: "M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4",
+  embed: "M3 5h18v14H3zM3 9h18M9.500 12L8 14l1.500 2M14.500 12l1.500 2-1.500 2",
+  button: "M3 8h18v8H3zM8 12h8",
+  compare: "M12 3v18M4 6h16v12H4zM8.500 10L7 12l1.500 2M15.500 10l1.500 2-1.500 2",
+  numbers: "M4 20V12M10 20V4M16 20v-6M21 20H3",
+  copy: "M8 8h12v12H8zM16 8V4H4v12h4",
+  search: "M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13zM20 20l-4.800-4.800",
+  phone: "M7 3h10v18H7zM11 18h2",
+  tablet: "M5 3h14v18H5zM11 18h2",
+  desktop: "M3 4h18v12H3zM9 20h6M12 16v4",
+  play: "M7 4.500v15l12-7.500z",
+  ai: "M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800zM19 16v4M17 18h4",
+  download: "M12 4v12M7 11l5 5 5-5M4 20h16",
+  font: "M4 19l6-15h1l6 15M6.200 14h8.600M17 19h4M19 9v10",
+  book: "M5 4h14v16H5zM9 4v16",
+  people: "M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 20c0-3.500 2.500-6 6-6s6 2.500 6 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.800 3 5.500",
+  settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5",
   moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
 };
 export type IconName = keyof typeof PATHS;
@@ -96,7 +130,7 @@ export type IconName = keyof typeof PATHS;
 export function Icon({ name }: { name: IconName }) {
   return (
     <svg className={cx(styles.icon, name === "wait" && styles.spin)} viewBox="0 0 24 24" aria-hidden="true">
-      <path d={PATHS[name]} strokeWidth={name === "grip" ? 2.4 : 1.6} />
+      <path d={PATHS[name]} strokeWidth={name === "grip" || name === "more" ? 2.4 : 1.6} />
     </svg>
   );
 }
@@ -217,20 +251,6 @@ export function useUploads() {
   return { busy, error, run };
 }
 
-export async function uploadPhoto(file: File, maxSide = 1600) {
-  const photo = await shrink(file, maxSide).catch(() => null);
-  if (!photo)
-    return {
-      ok: false as const,
-      error: "This browser can't open it. If it's an iPhone HEIC photo, export it as a JPEG first.",
-    };
-  const form = new FormData();
-  form.set("file", photo.blob, "photo");
-  const result = await uploadFile(form);
-  if (!result.ok) return result;
-  return { ok: true as const, src: result.src, width: photo.width, height: photo.height };
-}
-
 export function FileButton(props: {
   id?: string;
   label?: string;
@@ -290,7 +310,7 @@ export function useFileDrop(onFiles: (files: File[]) => void) {
         if (!hasFiles(e)) return;
         e.preventDefault();
         setOver(false);
-        const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith("image/"));
+        const files = [...e.dataTransfer.files];
         if (files.length) onFiles(files);
       },
     },

@@ -1,4 +1,8 @@
+import { isVideoFile } from "@/lib/embed";
+import { plainText } from "@/lib/rich";
 import type { SiteImage, SiteLink } from "@/lib/types";
+import { Clip, Video } from "./video";
+import { Rich } from "./writeup";
 import styles from "./site.module.css";
 
 const ICONS: [test: RegExp, path: string][] = [
@@ -39,6 +43,37 @@ export function LinkIcon({ url }: { url: string }) {
 /** Upright photos sit two to a row, unless you chose a size. */
 export const photoClass = ({ size, width, height }: SiteImage) =>
   size === "wide" ? styles.full : size === "half" ? styles.half : height > width ? styles.tall : styles.wide;
+
+/** A project's picture on the home page. A video plays on top of it. */
+export function Cover({ image, play, eager }: { image: SiteImage; play: "hover" | "loop" | "off"; eager?: boolean }) {
+  if (image.video && isVideoFile(image.video) && play !== "off")
+    return <Clip src={image.video} poster={image.src} when={play === "loop" ? "visible" : "hover"} />;
+  return <img src={image.src} alt="" loading={eager ? "eager" : "lazy"} />;
+}
+
+/** Photos and videos, in rows. */
+export function Photos({ images, title, loop }: { images: SiteImage[]; title: string; loop?: boolean }) {
+  return (
+    <div className={styles.photos} data-part="photos">
+      {images.map((image, i) => (
+        <figure key={image.src} className={photoClass(image)}>
+          {image.video ? (
+            <Video src={image.video} poster={image.src} title={image.caption || title} loop={loop} />
+          ) : (
+            <img
+              src={image.src}
+              width={image.width}
+              height={image.height}
+              alt={plainText(image.caption) || `Photo of ${title}`}
+              loading={i === 0 ? "eager" : "lazy"}
+            />
+          )}
+          {image.caption && <figcaption><Rich text={image.caption} /></figcaption>}
+        </figure>
+      ))}
+    </div>
+  );
+}
 
 export function Links({ links }: { links: SiteLink[] }) {
   if (!links.length) return null;

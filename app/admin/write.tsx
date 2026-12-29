@@ -3,59 +3,68 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { Live } from "@/app/live";
 import site from "@/app/site.module.css";
-import { isCode, JOINED, joinBlocks, parseBlocks, readMark, type Block, type BlockType } from "@/lib/blocks";
-import { MAX_BODY as MAX } from "@/lib/clean";
+import { Equation, Media } from "@/app/writeup";
+import { DIVIDER, isCode, JOINED, joinBlocks, MEDIA, parseBlocks, readMark, readMedia, readMore, writeMedia, writeMore, type Block, type BlockType } from "@/lib/blocks";
+import { cleanUrl, MAX_BODY as MAX } from "@/lib/clean";
 import styles from "./admin.module.css";
+import { CodeBox } from "./code-box";
+import { Menu, MenuButton, type MenuItem } from "./menu";
+import { cursorAtStart, cursorToEnd, fromMarkdown, htmlToRich, RichEdit, splitAtCursor } from "./rich-edit";
 import { LIVE_STARTERS } from "./starters";
-import { cx, Edit, IconButton, useUi, type IconName } from "./ui";
+import { cx, Edit, FileButton, Icon, moveTo, useReorder, useUi, useUploads, type IconName } from "./ui";
+import { ACCEPT, uploadAny, type FileKind } from "./upload";
 
 type Row = Block & { key: number };
 
-const TYPES: [BlockType, string, IconName][] = [
-  ["text", "Text", "paragraph"],
-  ["heading", "Heading", "heading"],
-  ["bullet", "Bullet", "bullet"],
-  ["quote", "Quote", "quote"],
-  ["spec", "Spec table", "table"],
-  ["video", "Video", "video"],
-  ["code", "Code", "code"],
-  ["live", "Interactive demo", "live"],
+const KINDS: Record<BlockType, { name: string; icon: IconName; group: string; hint: string; look?: string; words?: string }> = {
+  text: { name: "Text", icon: "paragraph", group: "Text", hint: "Write, or type / to add something", look: site.writeupText },
+  heading: { name: "Heading", icon: "heading", group: "Text", hint: "Heading", look: site.writeupHeading, words: "title" },
+  bullet: { name: "Bulleted list", icon: "bullet", group: "Text", hint: "List item", look: styles.bullet },
+  step: { name: "Numbered steps", icon: "step", group: "Text", hint: "Step", look: styles.step, words: "ordered list" },
+  quote: { name: "Quote", icon: "quote", group: "Text", hint: "Quote", look: site.writeupQuote },
+  note: { name: "Note", icon: "note", group: "Text", hint: "Something worth pointing out", look: site.noteBox, words: "callout box" },
+  spec: { name: "Spec table", icon: "table", group: "Text", hint: "Weight: 1.2 kg", look: styles.spec, words: "facts properties" },
+  more: { name: "Foldable text", icon: "fold", group: "Text", hint: "", words: "toggle collapsible details" },
+  divider: { name: "Line", icon: "divider", group: "Text", hint: "", words: "divider separator" },
+  photo: { name: "Photo or GIF", icon: "photo", group: "Media", hint: "", words: "image picture" },
+  video: { name: "Video", icon: "video", group: "Media", hint: "", words: "youtube vimeo mp4 movie" },
+  audio: { name: "Audio", icon: "audio", group: "Media", hint: "", words: "sound music mp3" },
+  model: { name: "3D model", icon: "cube", group: "Media", hint: "", words: "stl glb cad" },
+  file: { name: "PDF or file", icon: "file", group: "Media", hint: "", words: "document download zip paper" },
+  compare: { name: "Before and after", icon: "compare", group: "Media", hint: "", words: "slider comparison" },
+  embed: { name: "Another website", icon: "embed", group: "Media", hint: "", words: "embed iframe figma codepen slides spotify sketchfab google" },
+  button: { name: "Button", icon: "button", group: "Media", hint: "", words: "link" },
+  math: { name: "Equation", icon: "math", group: "Technical", hint: "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}", words: "latex math formula" },
+  code: { name: "Code", icon: "code", group: "Technical", hint: "Paste code", words: "snippet" },
+  live: { name: "Interactive demo", icon: "live", group: "Technical", hint: "", words: "html javascript simulation widget" },
+};
+const TURN: BlockType[] = ["text", "heading", "bullet", "step", "quote", "note", "spec"];
+
+/** Everything a write-up can hold, for any menu that adds something. */
+export const blockItems = (add: (type: BlockType, text?: string) => void): MenuItem[] => [
+  ...(Object.entries(KINDS) as [BlockType, (typeof KINDS)[BlockType]][]).map(([type, k]) => ({
+    name: k.name,
+    icon: k.icon,
+    group: k.group,
+    words: k.words,
+    run: () => add(type, type === "divider" ? DIVIDER : ""),
+  })),
+  ...LIVE_STARTERS.map((s) => ({ name: s.name, icon: "live" as const, group: "Ready-made demos", words: "interactive simulation", run: () => add("live", s.code) })),
 ];
-const HINTS: Record<BlockType, string> = {
-  text: "Write something",
-  heading: "Heading",
-  bullet: "List item",
-  quote: "Quote",
-  spec: "Weight: 1.2 kg",
-  video: "YouTube or Vimeo link",
-  code: "Paste code",
-  live: "Your own HTML, CSS and JavaScript",
-};
-const LOOKS: Record<BlockType, string> = {
-  text: site.writeupText,
-  heading: site.writeupHeading,
-  bullet: styles.bullet,
-  quote: site.writeupQuote,
-  spec: styles.spec,
-  video: styles.videoLink,
-  code: styles.codeText,
-  live: styles.codeText,
-};
+
+const isRich = (type: BlockType) => !isCode(type) && !MEDIA.includes(type) && type !== "divider" && type !== "more";
 const OUTLINE = ["The problem", "What I did", "How it turned out", "What I learned"];
 
-/** The write-up, edited one paragraph at a time. It is stored as the same plain text as before. */
-export function EditWriteup({
-  id,
-  value,
-  color,
-  onChange,
-}: {
+/** The write-up, edited one piece at a time. It is stored as plain text, see lib/blocks.ts. */
+export function EditWriteup({ id, value, color, main, onChange }: {
   id: string;
   value: string;
   color: string;
+  /** The one the Add button in the bar adds to. */
+  main?: boolean;
   onChange: (body: string) => void;
 }) {
-  const { focus } = useUi();
+  const { focus, writer } = useUi();
   const nextKey = useRef(0);
   const withKeys = (blocks: Block[]): Row[] => blocks.map((b) => ({ ...b, key: nextKey.current++ }));
   const [rows, setRows] = useState<Row[]>(() => {
@@ -63,145 +72,358 @@ export function EditWriteup({
     return withKeys(blocks.length ? blocks : [{ type: "text", text: "" }]);
   });
   const [active, setActive] = useState(-1);
+  const [slash, setSlash] = useState<{ key: number; at: DOMRect } | null>(null);
+  const { busy, error, run } = useUploads();
+  const latest = useRef(rows);
+  latest.current = rows;
   const fieldId = (key: number) => `${id}-${key}`;
+  const fieldOf = (row?: Row) => (row ? document.getElementById(fieldId(row.key)) : null);
 
   const update = (next: Row[], focusKey?: number) => {
     const body = joinBlocks(next);
     if (body.length > MAX) return;
+    latest.current = next;
     setRows(next);
     onChange(body);
     if (focusKey !== undefined) focus(fieldId(focusKey));
   };
+  const setText = (row: Row, text: string) => update(latest.current.map((r) => (r.key === row.key ? { ...r, text } : r)));
 
-  const at = rows.findIndex((r) => r.key === active);
-  const current = rows[at] as Row | undefined;
+  /** Adds after a row, or in its place when that row is still empty. */
+  const insert = (blocks: Block[], after = active) => {
+    const now = latest.current;
+    const found = now.findIndex((r) => r.key === after);
+    const at = found < 0 ? now.length - 1 : found;
+    const added = withKeys(blocks);
+    const empty = now[at]?.type === "text" && !now[at].text.trim();
+    update([...now.slice(0, empty ? at : at + 1), ...added, ...now.slice(at + 1)], added.at(-1)!.key);
+    return added.at(-1)!.key;
+  };
 
-  const setType = (type: BlockType) => {
-    if (current) update(rows.map((r) => (r === current ? { ...r, type } : r)), current.key);
-    else {
-      const [row] = withKeys([{ type, text: "" }]);
-      update([...rows, row], row.key);
+  const add = useRef(insert);
+  add.current = insert;
+  useEffect(() => {
+    if (!main) return;
+    writer.current = (type, text = "") => add.current([{ type, text }]);
+    return () => void (writer.current = null);
+  }, [main, writer]);
+
+  const { itemProps, handleProps } = useReorder((from, to) => update(moveTo(rows, (r) => String(r.key), from, to)));
+
+  const onRich = (row: Row, text: string) => {
+    if (row.type === "text" && text === "/") {
+      const field = fieldOf(row);
+      setText(row, "");
+      if (field) setSlash({ key: row.key, at: field.getBoundingClientRect() });
+      return;
     }
+    // Typing "- ", "## " or another mark at the start works too.
+    const mark = row.type === "text" ? (text === "```" ? { type: "code" as const, text: "" } : /^(## |- |> |! |\| |\d+\. )/.test(text) || text === DIVIDER ? readMark(text) : null) : null;
+    if (!mark) return setText(row, text);
+    const next = rows.map((r) => (r.key === row.key ? { ...r, ...mark } : r));
+    if (mark.type !== "divider") return update(next, row.key);
+    const [after] = withKeys([{ type: "text", text: "" }]);
+    update([...next.slice(0, rows.indexOf(row) + 1), after, ...next.slice(rows.indexOf(row) + 1)], after.key);
   };
 
-  const onText = (row: Row, text: string) => {
-    // Typing "- ", "## " or another mark at the start still works, for people used to that.
-    const change = (row.type === "text" && (text === "```" ? { type: "code" as const, text: "" } : readMark(text))) || { text };
-    update(rows.map((r) => (r.key === row.key ? { ...r, ...change } : r)));
+  const removeRow = (row: Row) => {
+    const i = rows.indexOf(row);
+    const rest = rows.filter((r) => r !== row);
+    const next = rest.length ? rest : withKeys([{ type: "text", text: "" }]);
+    update(next, next[Math.max(0, i - 1)].key);
   };
 
-  const onKeyDown = (row: Row, i: number, e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.nativeEvent.isComposing || (isCode(row.type) && row.text)) return;
-    const { selectionStart: from, selectionEnd: to } = e.currentTarget;
-    if (e.key === "Enter" && !e.shiftKey) {
+  const onKeyDown = (row: Row, i: number, e: KeyboardEvent<HTMLElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    const el = e.currentTarget;
+    if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
-      if (row.type !== "text" && !row.text.trim()) {
-        update(rows.map((r) => (r === row ? { ...r, type: "text" } : r)), row.key);
-        return;
-      }
-      const [after] = withKeys([
-        { type: JOINED.includes(row.type) ? row.type : "text", text: row.text.slice(to).trimStart() },
-      ]);
-      const before = { ...row, text: row.text.slice(0, from).trimEnd() };
-      update([...rows.slice(0, i), before, after, ...rows.slice(i + 1)], after.key);
-    } else if (e.key === "Backspace" && from === 0 && to === 0) {
-      if (row.type !== "text") {
-        e.preventDefault();
-        update(rows.map((r) => (r === row ? { ...r, type: "text" } : r)), row.key);
-      } else if (!row.text && rows.length > 1) {
-        e.preventDefault();
-        const other = document.getElementById(fieldId(rows[i === 0 ? 1 : i - 1].key)) as HTMLTextAreaElement;
-        other.focus();
-        if (i > 0) other.setSelectionRange(other.value.length, other.value.length);
-        update(rows.filter((r) => r !== row));
-      }
+      if (row.type !== "text" && !row.text.trim()) return update(rows.map((r) => (r === row ? { ...r, type: "text" } : r)), row.key);
+      const [left, right] = splitAtCursor(el);
+      const [after] = withKeys([{ type: JOINED.includes(row.type) ? row.type : "text", text: right.trimStart() }]);
+      update([...rows.slice(0, i), { ...row, text: left.trimEnd() }, after, ...rows.slice(i + 1)], after.key);
+    } else if (e.key === "Backspace" && cursorAtStart(el)) {
+      e.preventDefault();
+      const before = rows[i - 1] as Row | undefined;
+      if (row.type !== "text") update(rows.map((r) => (r === row ? { ...r, type: "text" } : r)), row.key);
+      else if (before && isRich(before.type)) {
+        cursorToEnd(fieldOf(before)!); // stays where the two pieces meet
+        update(rows.flatMap((r) => (r === row ? [] : r === before ? [{ ...r, text: r.text + row.text }] : [r])));
+      } else if (!row.text && rows.length > 1) removeRow(row);
+    } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.shiftKey && !e.metaKey && !e.altKey) {
+      const range = getSelection()?.rangeCount ? getSelection()!.getRangeAt(0) : null;
+      const line = range?.getClientRects()[0] ?? el.getBoundingClientRect();
+      const area = el.getBoundingClientRect();
+      const up = e.key === "ArrowUp";
+      if (up ? line.top - area.top > 14 : area.bottom - line.bottom > 14) return;
+      const other = fieldOf(rows[i + (up ? -1 : 1)]);
+      if (!other) return;
+      e.preventDefault();
+      if (up) cursorToEnd(other);
+      else other.focus();
     }
   };
 
-  const onPaste = (row: Row, i: number, e: ClipboardEvent<HTMLTextAreaElement>) => {
+  const onPaste = (row: Row, i: number, e: ClipboardEvent<HTMLElement>) => {
+    const files = [...e.clipboardData.files];
+    if (files.length) {
+      e.preventDefault();
+      return addFiles(files, row.key);
+    }
+    const html = e.clipboardData.getData("text/html");
     const text = e.clipboardData.getData("text/plain");
-    if (isCode(row.type) || !text.trim().includes("\n")) return;
+    if (!text.trim().includes("\n")) return;
     e.preventDefault();
-    const { selectionStart: from, selectionEnd: to } = e.currentTarget;
-    const added = withKeys(parseBlocks(text));
-    const before = { ...row, text: row.text.slice(0, from) };
-    const after = withKeys([{ type: row.type, text: row.text.slice(to) }]);
-    update(
-      [
-        ...rows.slice(0, i),
-        ...[before, ...added, ...after].filter((r) => r.text.trim()),
-        ...rows.slice(i + 1),
-      ],
-      added.at(-1)?.key,
-    );
+    const blocks = html ? htmlBlocks(html) : parseBlocks(fromMarkdown(text).replace(/^#+ /gm, "## ").replace(/^[*•] /gm, "- "));
+    const [left, right] = splitAtCursor(e.currentTarget);
+    const added = withKeys(blocks);
+    const [after] = withKeys([{ type: row.type, text: right }]);
+    update([...rows.slice(0, i), ...[{ ...row, text: left }, ...added, after].filter((r) => r.text.trim()), ...rows.slice(i + 1)], added.at(-1)?.key);
   };
+
+  /** Files become the right kind of block by themselves. */
+  const addFiles = (files: File[], after?: number) => {
+    if (busy) return;
+    let last = after ?? latest.current.at(-1)?.key; // keeps several files in order
+    run(files, async (file) => {
+      const sent = await uploadAny(file);
+      if (!sent.ok) return sent.error;
+      last = insert([{ type: sent.kind, text: writeMedia([sent.src], sent.kind === "photo" || sent.kind === "video" ? "" : sent.name) }], last);
+      return "";
+    });
+  };
+
+  const rowItems = (row: Row, i: number): MenuItem[] => [
+    ...(isRich(row.type)
+      ? TURN.map((type) => ({
+          name: KINDS[type].name,
+          icon: KINDS[type].icon,
+          group: "Turn into",
+          checked: row.type === type,
+          run: () => update(rows.map((r) => (r === row ? { ...r, type } : r)), row.key),
+        }))
+      : []),
+    ...(MEDIA.includes(row.type) && row.text ? [{ name: "Replace", icon: "upload" as const, group: "This", run: () => setText(row, "") }] : []),
+    { name: "Duplicate", icon: "copy", group: "This", run: () => insert([{ type: row.type, text: row.text }], row.key) },
+    { name: "Move up", icon: "up", group: "This", disabled: i === 0, run: () => update(moveTo(rows, (r) => String(r.key), String(row.key), String(rows[i - 1].key))) },
+    { name: "Move down", icon: "down", group: "This", disabled: i === rows.length - 1, run: () => update(moveTo(rows, (r) => String(r.key), String(row.key), String(rows[i + 1].key))) },
+    { name: "Delete", icon: "trash", group: "This", danger: true, run: () => removeRow(row) },
+  ];
 
   const empty = rows.every((r) => !r.text.trim());
+  let step = 0;
 
   return (
-    <div className={cx(site.writeup, styles.write)}>
-      <div className={styles.writeBar} role="group" aria-label="Paragraph type">
-        {TYPES.map(([type, name, icon]) => (
-          <IconButton
-            key={type}
-            icon={icon}
-            label={name}
-            aria-pressed={current?.type === type}
-            onMouseDown={(e) => e.preventDefault()} // keeps the cursor in the text
-            onClick={() => setType(type)}
-          />
-        ))}
-        {empty && (
-          <IconButton
-            icon="outline"
-            label="Start with an outline"
-            onClick={() => {
-              const next = withKeys(
-                OUTLINE.flatMap((text) => [
-                  { type: "heading" as const, text },
-                  { type: "text" as const, text: "" },
-                ]),
-              );
-              update(next, next[1].key);
-            }}
-          />
-        )}
-      </div>
+    <div
+      className={cx(site.writeup, styles.write)}
+      data-area="writing"
+      onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        const over = (e.target as Element).closest<HTMLElement>("[data-key]");
+        addFiles([...e.dataTransfer.files], over ? Number(over.dataset.key) : undefined);
+      }}
+    >
       {rows.map((row, i) => {
-        // Always the same element, so changing the type keeps the cursor where it is.
+        const kind = KINDS[row.type];
+        step = row.type === "step" ? step + 1 : 0;
         return (
-          <div key={row.key} className={cx(styles.block, LOOKS[row.type])}>
-            <Edit
-              id={fieldId(row.key)}
-              label={`${TYPES.find(([t]) => t === row.type)?.[1]} ${i + 1}`}
-              placeholder={HINTS[row.type]}
-              multiline
-              max={MAX}
-              value={row.text}
-              onChange={(text) => onText(row, text)}
-              onFocus={() => setActive(row.key)}
-              onKeyDown={(e) => onKeyDown(row, i, e)}
-              onPaste={(e) => onPaste(row, i, e)}
-            />
-            {row.type === "live" && !row.text.trim() && (
-              <div className={styles.starters}>
-                {LIVE_STARTERS.map((s) => (
-                  <button key={s.name} type="button" className={styles.button} onClick={() => onText(row, s.code)}>
-                    {s.name}
-                  </button>
-                ))}
-              </div>
+          <div
+            key={row.key}
+            data-item
+            data-key={row.key}
+            data-active={active === row.key || undefined}
+            {...itemProps(String(row.key))}
+            className={cx(styles.block, kind.look)}
+            data-step={step || undefined}
+            onFocus={() => setActive(row.key)}
+          >
+            <div className={styles.blockTools}>
+              <MenuButton label="Add below" icon="plus" search="Add something" wide items={() => blockItems((type, text = "") => insert([{ type, text }], row.key))} />
+              <span {...handleProps(String(row.key))}>
+                <MenuButton label="Move or change" icon="grip" items={() => rowItems(row, i)} />
+              </span>
+            </div>
+            {isRich(row.type) ? (
+              <RichEdit
+                id={fieldId(row.key)}
+                label={`${kind.name} ${i + 1}`}
+                placeholder={row.type === "text" && !empty && active !== row.key ? "" : kind.hint}
+                max={MAX}
+                value={row.text}
+                onChange={(text) => onRich(row, text)}
+                onKeyDown={(e) => onKeyDown(row, i, e)}
+                onPaste={(e) => onPaste(row, i, e)}
+              />
+            ) : (
+              <Other id={fieldId(row.key)} row={row} color={color} onText={(text) => setText(row, text)} />
             )}
-            {row.type === "live" && row.text.trim() && <Preview html={row.text} color={color} />}
           </div>
         );
       })}
+      <p className={styles.error} role="alert">
+        {error}
+      </p>
+      <div className={styles.writeEnd}>
+        <MenuButton label="Add" text={busy ? "Uploading" : "Add"} icon={busy ? "wait" : "plus"} search="Add something" wide items={() => blockItems((type, text = "") => insert([{ type, text }], rows.at(-1)!.key))} />
+        {empty && (
+          <button
+            type="button"
+            className={styles.button}
+            onClick={() => {
+              const next = withKeys(OUTLINE.flatMap((text) => [{ type: "heading" as const, text }, { type: "text" as const, text: "" }]));
+              update(next, next[1].key);
+            }}
+          >
+            <Icon name="outline" />
+            Start with an outline
+          </button>
+        )}
+      </div>
+      {slash && (
+        <Menu
+          label="Add something"
+          search="Add something"
+          wide
+          at={slash.at}
+          items={blockItems((type, text = "") => insert([{ type, text }], slash.key))}
+          onClose={() => setSlash(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* Everything that is not a line of text */
+
+function Other({ id, row, color, onText }: { id: string; row: Row; color: string; onText: (text: string) => void }) {
+  const { type, text } = row;
+  if (type === "divider") return <hr id={id} tabIndex={-1} />;
+  if (type === "more") {
+    const more = readMore(text);
+    return (
+      <div className={site.more}>
+        <strong>
+          <RichEdit id={id} label="Title" placeholder="Title people click" value={more.title} onChange={(title) => onText(writeMore(title, more.text))} />
+        </strong>
+        <RichEdit id={`${id}-text`} label="Text inside" placeholder="Text that shows when it opens" value={more.text} onChange={(inside) => onText(writeMore(more.title, inside))} />
+      </div>
+    );
+  }
+  if (type === "live")
+    return (
+      <>
+        <CodeBox id={id} label="Interactive demo" language="html" small value={text} onChange={onText} />
+        {text.trim() && <LivePreview html={text} color={color} />}
+      </>
+    );
+  if (isCode(type))
+    return (
+      <div className={styles.codeText}>
+        <Edit id={id} label={KINDS[type].name} placeholder={KINDS[type].hint} multiline max={MAX} value={text} onChange={onText} />
+        {type === "math" && text.trim() && <Equation tex={text} block />}
+      </div>
+    );
+  return <MediaRow id={id} row={row} onText={onText} />;
+}
+
+const LINK_HINTS: Partial<Record<BlockType, string>> = {
+  photo: "Or paste a link to a picture",
+  video: "Or paste a YouTube or Vimeo link",
+  audio: "Or paste a link to a sound file",
+  file: "Or paste a link to a file",
+  embed: "Paste a link, such as Figma, CodePen, Google Slides or Spotify",
+  button: "Where it goes, such as github.com/you",
+};
+
+function MediaRow({ id, row, onText }: { id: string; row: Row; onText: (text: string) => void }) {
+  const { type, text } = row;
+  const { urls, caption } = readMedia(type, text);
+  const { busy, error, run } = useUploads();
+  const [percent, setPercent] = useState(0);
+  const [link, setLink] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const ready = urls.length > 0 && urls.every((u) => cleanUrl(u)) && (type !== "compare" || urls.length === 2);
+  const kind = (type === "compare" ? "photo" : type) as FileKind;
+  const uploads = kind in ACCEPT;
+
+  const pick = (slot: number) => (files: File[]) =>
+    run(files.slice(0, 1), async (file) => {
+      setPercent(0);
+      const sent = await uploadAny(file, setPercent);
+      if (!sent.ok) return sent.error;
+      if (sent.kind !== kind && type !== "file") return `Choose a ${KINDS[type].name.toLowerCase()} file.`;
+      const next = type === "compare" ? [urls[0] ?? "", urls[1] ?? ""] : [""];
+      next[slot] = sent.src;
+      onText(writeMedia(next, caption || (type === "photo" || type === "video" || type === "compare" ? "" : sent.name)));
+      return "";
+    });
+
+  if (ready)
+    return (
+      <div className={styles.media} id={id} tabIndex={-1}>
+        <Media type={type} text={writeMedia(urls, type === "button" ? caption : "")} bare />
+        <div className={styles.mediaCaption}>
+          {type === "file" && <Icon name="file" />}
+          <RichEdit
+            id={`${id}-caption`}
+            label={type === "button" ? "Words on the button" : "Caption"}
+            placeholder={type === "button" ? "Words on the button" : type === "file" ? "Name of the file" : "Add a caption"}
+            value={caption}
+            onChange={(c) => onText(writeMedia(urls, c))}
+          />
+        </div>
+      </div>
+    );
+
+  return (
+    <div className={styles.mediaEmpty}>
+      <Icon name={KINDS[type].icon} />
+      {uploads &&
+        (type === "compare" ? ["Before", "After"] : ["Upload"]).map((name, slot) => (
+          <FileButton key={name} id={slot ? undefined : id} accept={ACCEPT[kind]} disabled={busy} onPick={pick(slot)}>
+            <Icon name={busy ? "wait" : urls[slot] && type === "compare" ? "check" : "upload"} />
+            {busy && percent ? `${percent}%` : name}
+          </FileButton>
+        ))}
+      {LINK_HINTS[type] && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const url = cleanUrl(link);
+            setWrong(!url);
+            if (url) onText(writeMedia([url], ""));
+          }}
+        >
+          <input
+            id={uploads ? undefined : id}
+            value={link}
+            aria-label="Link"
+            aria-invalid={wrong || undefined}
+            placeholder={LINK_HINTS[type]}
+            inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(e) => {
+              setLink(e.target.value);
+              setWrong(false);
+            }}
+          />
+          <button className={styles.iconButton} aria-label="Use this link" disabled={!link.trim()}>
+            <Icon name="check" />
+          </button>
+        </form>
+      )}
+      <p className={styles.error} role="alert">
+        {error || (wrong ? "Check this address." : "")}
+      </p>
     </div>
   );
 }
 
 /** Shows the demo a moment after the typing stops. */
-function Preview({ html, color }: { html: string; color: string }) {
+function LivePreview({ html, color }: { html: string; color: string }) {
   const [shown, setShown] = useState(html);
   useEffect(() => {
     const timer = setTimeout(() => setShown(html), 500);
@@ -212,4 +434,51 @@ function Preview({ html, color }: { html: string; color: string }) {
       <Live html={shown} color={color} />
     </div>
   );
+}
+
+/** Splits what was copied from a document or a page into blocks. */
+function htmlBlocks(html: string): Block[] {
+  const blocks: Block[] = [];
+  const add = (type: BlockType, el: Node) => {
+    const text = htmlToRich(el).replace(/\n{2,}/g, "\n").trim();
+    if (text) blocks.push({ type, text: type === "text" ? text : text.replace(/\n/g, " ") });
+  };
+  const inner = "p,div,h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote,pre,table,hr,section,article";
+  const walk = (el: Element) => {
+    const tag = el.tagName.toLowerCase();
+    if (/^h[1-6]$/.test(tag)) add("heading", el);
+    else if (tag === "pre") blocks.push({ type: "code", text: el.textContent ?? "" });
+    else if (tag === "hr") blocks.push({ type: "divider", text: DIVIDER });
+    else if (tag === "blockquote") add("quote", el);
+    else if (tag === "li") {
+      const own = el.cloneNode(true) as Element;
+      own.querySelectorAll("ul,ol").forEach((x) => x.remove());
+      add(el.parentElement?.tagName === "OL" ? "step" : "bullet", own);
+      el.querySelectorAll(":scope > ul, :scope > ol").forEach(walk);
+    } else if (tag === "tr") {
+      const cells = [...el.children].map((c) => (c.textContent ?? "").trim());
+      if (cells.some(Boolean)) blocks.push({ type: "spec", text: `${cells[0]}: ${cells.slice(1).join(", ")}` });
+    } else if (el.querySelector(inner) || tag === "table") {
+      let loose: Node[] = [];
+      const flush = () => {
+        const holder = document.createElement("p");
+        holder.append(...loose.map((n) => n.cloneNode(true)));
+        loose = [];
+        add("text", holder);
+      };
+      for (const child of el.childNodes) {
+        const block = child instanceof Element && (child.matches(`${inner},tbody,thead,tr`) || child.querySelector(inner));
+        if (!block) loose.push(child);
+        else {
+          flush();
+          walk(child as Element);
+        }
+      }
+      flush();
+    } else add("text", el);
+  };
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("style,script,meta,title").forEach((x) => x.remove());
+  walk(doc.body);
+  return blocks;
 }

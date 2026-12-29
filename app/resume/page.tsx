@@ -4,6 +4,7 @@ import "@fontsource/cmu-serif/700.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { readPublicSite } from "@/lib/store";
+import { OwnCode } from "../shell";
 import { Paper } from "./paper";
 import { PrintButton } from "./print";
 import styles from "./resume.module.css";
@@ -19,12 +20,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ResumePage() {
   const site = await readPublicSite();
   return (
-    <main className={styles.desk}>
+    <main className={styles.desk} data-part="page">
       <nav className={styles.toolbar}>
         <Link href="/">{site.name}</Link>
         <PrintButton />
       </nav>
       <Paper site={site} />
+      <OwnCode code={site.code} page="resume" run />
     </main>
   );
 }

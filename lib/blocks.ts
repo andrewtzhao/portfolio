@@ -1,21 +1,35 @@
 /*
  * Write-ups are stored as plain text:
- *   ## Heading          - Bullet          > Quote          | Weight: 1.2 kg
- *   @video https://...  ```code```        ```live (HTML that runs on the page)```
- * A blank line starts a new paragraph. Text can have **bold**, `code` and [links](https://...).
+ *   ## Heading          - Bullet          1. Step         > Quote         ! Note
+ *   | Weight: 1.2 kg    ---               @more Title | Text that opens
+ *   @photo url Caption  @video url Caption  @audio url Title  @file url Name
+ *   @embed url Caption  @model url Caption  @button url Label  @compare url url Caption
+ *   ```code```          ```math (LaTeX)```  ```live (HTML that runs on the page)```
+ * A blank line starts a new paragraph. See lib/rich.ts for bold, links and the rest.
  */
-export type BlockType = "text" | "heading" | "bullet" | "quote" | "spec" | "video" | "code" | "live";
+export type MediaType = "photo" | "video" | "audio" | "file" | "embed" | "model" | "button" | "compare";
+export type BlockType =
+  | "text" | "heading" | "bullet" | "step" | "quote" | "note" | "spec" | "more" | "divider" | "math" | "code" | "live" | MediaType;
 export type Block = { type: BlockType; text: string };
 
-const MARKS = { heading: "## ", bullet: "- ", quote: "> ", spec: "| ", video: "@video " } as const;
+const MARKS = {
+  heading: "## ", bullet: "- ", step: "1. ", quote: "> ", note: "! ", spec: "| ", more: "@more ",
+  photo: "@photo ", video: "@video ", audio: "@audio ", file: "@file ", embed: "@embed ", model: "@model ", button: "@button ", compare: "@compare ",
+} as const;
 const marked = Object.entries(MARKS) as [keyof typeof MARKS, string][];
+const FENCES: BlockType[] = ["live", "math"];
+export const DIVIDER = "---";
+export const MEDIA: BlockType[] = ["photo", "video", "audio", "file", "embed", "model", "button", "compare"];
 
 /** These sit in one list or table with their neighbors. */
-export const JOINED: BlockType[] = ["bullet", "spec"];
-export const isCode = (type: BlockType) => type === "code" || type === "live";
+export const JOINED: BlockType[] = ["bullet", "step", "spec"];
+export const isCode = (type: BlockType) => type === "code" || type === "live" || type === "math";
 
 /** The kind of block a line starts, if it starts with a mark. */
 export function readMark(line: string): Block | null {
+  if (line === DIVIDER) return { type: "divider", text: DIVIDER };
+  const step = line.match(/^\d{1,3}\. (.*)/);
+  if (step) return { type: "step", text: step[1].trim() };
   const found = marked.find(([, mark]) => line.startsWith(mark));
   return found ? { type: found[0], text: line.slice(found[1].length).trim() } : null;
 }
@@ -30,7 +44,7 @@ export function parseBlocks(source: string): Block[] {
     if (fence) {
       const end = lines.findIndex((l, j) => j > i && l.trim() === fence[1]);
       const last = end < 0 ? lines.length : end;
-      blocks.push({ type: fence[2] === "live" ? "live" : "code", text: lines.slice(i + 1, last).join("\n") });
+      blocks.push({ type: FENCES.find((t) => t === fence[2]) ?? "code", text: lines.slice(i + 1, last).join("\n") });
       i = last;
       open = false;
       continue;
@@ -55,9 +69,27 @@ export function joinBlocks(blocks: Block[]): string {
         // A longer fence than any inside the code, so the code cannot end it early.
         const inside = b.text.match(/`{3,}/g)?.map((f) => f.length) ?? [];
         const fence = "`".repeat(Math.max(2, ...inside) + 1);
-        return `${gap}${fence}${b.type === "live" ? "live" : ""}\n${b.text.replace(/^\n+|\s+$/g, "")}\n${fence}`;
+        return `${gap}${fence}${b.type === "code" ? "" : b.type}\n${b.text.replace(/^\n+|\s+$/g, "")}\n${fence}`;
       }
-      return gap + (b.type === "text" ? "" : MARKS[b.type as keyof typeof MARKS]) + b.text.trim();
+      const mark = b.type in MARKS ? MARKS[b.type as keyof typeof MARKS] : "";
+      return gap + mark + b.text.trim();
     })
     .join("");
 }
+
+/** A media block holds one address, or two for a comparison, then the caption. */
+export function readMedia(type: BlockType, text: string): { urls: string[]; caption: string } {
+  const words = text.split(" ");
+  const n = type === "compare" ? 2 : 1;
+  return { urls: words.slice(0, n).map((u) => (u === "-" ? "" : u)), caption: words.slice(n).join(" ") };
+}
+
+/** "-" keeps the place of an address that is still missing. */
+export const writeMedia = (urls: string[], caption: string) =>
+  urls.some(Boolean) || caption ? [...urls.map((u) => u.replace(/\s/g, "%20") || "-"), caption.replace(/\n/g, " ")].join(" ").trimEnd() : "";
+
+export function readMore(text: string): { title: string; text: string } {
+  const at = text.indexOf(" | ");
+  return at < 0 ? { title: text, text: "" } : { title: text.slice(0, at), text: text.slice(at + 3).replace(/ \\ /g, "\n") };
+}
+export const writeMore = (title: string, text: string) => `${title.replace(/ \| /g, " / ")} | ${text.replace(/\n/g, " \\ ")}`;

@@ -1,41 +1,80 @@
+import katex from "katex";
+import "katex/dist/katex.min.css";
 import type { ReactNode } from "react";
-import { JOINED, parseBlocks, type Block, type BlockType } from "@/lib/blocks";
+import { JOINED, parseBlocks, readMedia, readMore, type Block, type BlockType } from "@/lib/blocks";
 import { cleanUrl } from "@/lib/clean";
+import { embedShape, embedUrl } from "@/lib/embed";
+import { parseRich } from "@/lib/rich";
+import { Compare } from "./compare";
 import { Live } from "./live";
+import { ModelViewer } from "./model-viewer";
+import { Video } from "./video";
 import styles from "./site.module.css";
 
-/** Text with **bold**, `code` and [links](https://...). */
-export function Rich({ text }: { text: string }) {
-  const parts: ReactNode[] = [];
-  let end = 0;
-  for (const m of text.matchAll(/\*\*(.+?)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\(([^)\s]+)\)/g)) {
-    const url = m[4] && cleanUrl(m[4]);
-    if (m[4] && !url) continue;
-    parts.push(text.slice(end, m.index));
-    if (m[1]) parts.push(<strong key={m.index}>{m[1]}</strong>);
-    else if (m[2]) parts.push(<code key={m.index}>{m[2]}</code>);
-    else parts.push(<a key={m.index} href={url}>{m[3]}</a>);
-    end = m.index + m[0].length;
-  }
-  return <>{[...parts, text.slice(end)]}</>;
+/** LaTeX, turned into HTML ahead of time. A mistake in it shows as the source in red. */
+export function Equation({ tex, block }: { tex: string; block?: boolean }) {
+  const html = katex.renderToString(tex, { displayMode: block, throwOnError: false, errorColor: "var(--danger)", strict: false });
+  return block ? <div className={styles.equation} dangerouslySetInnerHTML={{ __html: html }} /> : <span dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-function Video({ url }: { url: string }) {
-  const src = cleanUrl(url);
-  const youtube = src.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/))([\w-]{6,})/)?.[1];
-  const vimeo = src.match(/vimeo\.com\/(\d+)/)?.[1];
-  if (/\.(mp4|webm)($|\?)/i.test(src)) return <video className={styles.video} src={src} controls playsInline preload="metadata" />;
-  if (!youtube && !vimeo) return src ? <p><a href={src}>{src}</a></p> : null;
+/** Text with bold, links and so on. `flat` leaves links as words, for text that is inside a link already. */
+export function Rich({ text, flat }: { text: string; flat?: boolean }) {
+  return parseRich(text).map(({ text: words, marks: m }, i) => {
+    let node: ReactNode = m.math ? <Equation tex={words} /> : words;
+    if (m.code) node = <code>{node}</code>;
+    if (m.sub) node = <sub>{node}</sub>;
+    if (m.sup) node = <sup>{node}</sup>;
+    if (m.s) node = <s>{node}</s>;
+    if (m.u) node = <u>{node}</u>;
+    if (m.i) node = <em>{node}</em>;
+    if (m.b) node = <strong>{node}</strong>;
+    if (m.mark) node = <mark>{node}</mark>;
+    if (m.c) node = <span className={styles.tinted} style={{ "--tint": m.c } as React.CSSProperties}>{node}</span>;
+    if (m.a && !flat) node = <a href={m.a}>{node}</a>;
+    return <span key={i} style={{ display: "contents" }}>{node}</span>;
+  });
+}
+
+function Caption({ text }: { text: string }) {
+  return text ? <figcaption><Rich text={text} /></figcaption> : null;
+}
+
+const fileName = (url: string) => decodeURIComponent(url.split(/[?#]/)[0].split("/").pop() ?? "File");
+
+/** One picture, video, sound, file, frame, 3D model or button. `bare` leaves out a file's name, for the editor's own field. */
+export function Media({ type, text, bare }: { type: BlockType; text: string; bare?: boolean }) {
+  const { urls, caption } = readMedia(type, text);
+  const [url = "", other = ""] = urls.map(cleanUrl);
+  if (!url || (type === "compare" && !other)) return null;
+  if (type === "button")
+    return <p className={styles.action} data-part="button"><a href={url}>{caption || url.replace(/^(mailto:|https?:\/\/(www\.)?)/, "")}</a></p>;
+  if (type === "file")
+    return (
+      <div className={styles.file}>
+        {/\.pdf($|\?)/i.test(url) && <iframe src={`${url}#view=FitH`} title={caption || "PDF"} loading="lazy" />}
+        {!bare && <a href={url} target="_blank" rel="noopener">{caption || fileName(url)}</a>}
+      </div>
+    );
   return (
-    <iframe
-      className={styles.video}
-      src={youtube ? `https://www.youtube-nocookie.com/embed/${youtube}` : `https://player.vimeo.com/video/${vimeo}`}
-      title="Video"
-      loading="lazy"
-      allow="fullscreen; picture-in-picture; encrypted-media"
-      allowFullScreen
-      referrerPolicy="strict-origin-when-cross-origin"
-    />
+    <figure className={styles.inline}>
+      {type === "photo" && <img src={url} alt={caption} loading="lazy" />}
+      {type === "video" && <Video src={url} title={caption} />}
+      {type === "audio" && <audio src={url} controls preload="metadata" />}
+      {type === "embed" && (
+        <iframe
+          className={styles.embed}
+          data-shape={embedShape(embedUrl(url))}
+          src={embedUrl(url)}
+          title={caption || "Embedded page"}
+          loading="lazy"
+          allow="fullscreen; clipboard-write; encrypted-media; picture-in-picture"
+          sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
+        />
+      )}
+      {type === "model" && <ModelViewer src={url} unit="mm" title={caption || "this part"} look="drawing" sizes spin={false} />}
+      {type === "compare" && <Compare before={url} after={other} />}
+      <Caption text={caption} />
+    </figure>
   );
 }
 
@@ -53,17 +92,35 @@ export function Blocks({ text, color, skip = [] }: { text: string; color?: strin
     const [{ type, text: line }] = group;
     switch (type) {
       case "heading":
-        return <h2 key={i}>{line}</h2>;
+        return <h2 key={i}><Rich text={line} /></h2>;
       case "quote":
         return <blockquote key={i}><Rich text={line} /></blockquote>;
       case "bullet":
+      case "step": {
+        const List = type === "step" ? "ol" : "ul";
         return (
-          <ul key={i}>
+          <List key={i}>
             {group.map((b, j) => (
               <li key={j}><Rich text={b.text} /></li>
             ))}
-          </ul>
+          </List>
         );
+      }
+      case "note":
+        return <p key={i} className={styles.noteBox}><Rich text={line} /></p>;
+      case "divider":
+        return <hr key={i} />;
+      case "math":
+        return <Equation key={i} tex={line} block />;
+      case "more": {
+        const more = readMore(line);
+        return (
+          <details key={i} className={styles.more}>
+            <summary><Rich text={more.title} /></summary>
+            <p><Rich text={more.text} /></p>
+          </details>
+        );
+      }
       case "spec":
         return (
           <dl key={i} className={styles.specs}>
@@ -71,28 +128,28 @@ export function Blocks({ text, color, skip = [] }: { text: string; color?: strin
               const at = b.text.indexOf(":");
               return (
                 <div key={j}>
-                  <dt>{at < 0 ? b.text : b.text.slice(0, at)}</dt>
+                  <dt><Rich text={at < 0 ? b.text : b.text.slice(0, at)} /></dt>
                   <dd>{at < 0 ? "" : <Rich text={b.text.slice(at + 1).trim()} />}</dd>
                 </div>
               );
             })}
           </dl>
         );
-      case "video":
-        return <Video key={i} url={line} />;
       case "code":
         return <pre key={i} tabIndex={0}><code>{line}</code></pre>;
       case "live":
         return <Live key={i} html={line} color={color} />;
-      default:
+      case "text":
         return <p key={i}><Rich text={line} /></p>;
+      default:
+        return <Media key={i} type={type} text={line} />;
     }
   });
 }
 
 export function Writeup({ text, color }: { text: string; color: string }) {
   return (
-    <div className={styles.writeup}>
+    <div className={styles.writeup} data-part="writing">
       <Blocks text={text} color={color} />
     </div>
   );

@@ -1,6 +1,8 @@
+import { isCode, MEDIA, parseBlocks, readMedia, readMore, type Block } from "@/lib/blocks";
 import { sectionOrder } from "@/lib/projects";
 import { RANGES, type RangeKey, type Style } from "@/lib/style";
-import type { Experience, Project, Section, Site, SiteLink } from "@/lib/types";
+import type { Experience, Project, Section, SectionItem, Site, SiteLink } from "@/lib/types";
+import { plainText } from "@/lib/rich";
 import { exactName, exactValue, styleName, styleValue } from "./style-panel";
 
 export type Change = {
@@ -13,6 +15,8 @@ export type Change = {
   /** The page it is on, and what to focus there. */
   view: string;
   field?: string;
+  /** Where to point at it in the preview. */
+  mark?: string;
   undo: (now: Site) => Site;
 };
 
@@ -34,6 +38,33 @@ export function trim(before: string, after: string): [string, string] {
   return [cut(before), cut(after)];
 }
 
+/** What is only in one of the two lists. The rest is the same or just moved. */
+function differ(before: string[], after: string[]): [string, string] {
+  const only = (list: string[], other: string[]) => {
+    const left = [...other];
+    return list.filter((x) => {
+      const i = left.indexOf(x);
+      if (i >= 0) left.splice(i, 1);
+      return i < 0;
+    });
+  };
+  const [gone, added] = [only(before, after), only(after, before)];
+  if (!gone.length && !added.length) return ["", "Moved"];
+  if (gone.length === 1 && added.length === 1) return trim(gone[0], added[0]);
+  const say = (list: string[]) => [...list.slice(0, 4).map((x) => (x.length > 90 ? `${x.slice(0, 88).trim()}…` : x)), ...(list.length > 4 ? [`and ${list.length - 4} more`] : [])].join("\n");
+  return [say(gone), say(added)];
+}
+
+const MEDIA_NAMES: Partial<Record<Block["type"], string>> = {
+  photo: "Photo", video: "Video", audio: "Audio", file: "File", embed: "Website", model: "3D model", button: "Button", compare: "Before and after", code: "Code", math: "Equation", live: "Interactive demo", divider: "Line",
+};
+const sayBlock = ({ type, text }: Block) => {
+  if (type === "more") return plainText(readMore(text).title);
+  if (MEDIA.includes(type)) return [MEDIA_NAMES[type], plainText(readMedia(type, text).caption)].filter(Boolean).join(": ");
+  if (isCode(type)) return `${MEDIA_NAMES[type]}: ${text.trim().replace(/\s+/g, " ")}`;
+  return MEDIA_NAMES[type] ?? plainText(text);
+};
+
 const FIELDS: Record<string, string> = {
   name: "Name", intro: "Intro", footer: "Footer", projectsTitle: "Projects title", experienceTitle: "Experience title",
   progressTitle: "In progress title", doneTitle: "Completed title", title: "Title", year: "Year", summary: "Summary", role: "Role", tools: "Tools", body: "Writing", company: "Company",
@@ -41,25 +72,27 @@ const FIELDS: Record<string, string> = {
 };
 
 const links = (all: SiteLink[]) => all.map((l) => l.label || l.url).join(", ") || "None";
-const count = (n: number, one: string, many = `${one}s`) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
 
 /** Everything that is different between two versions of the site. */
 export function findChanges(saved: Site, now: Site): Change[] {
   const out: Change[] = [];
+  const part = (name: string) => `[data-part="${name}"]`;
+  const byId = (id: string) => `[data-id="${id}"]`;
   const add = (c: Omit<Change, "id">) => out.push({ ...c, id: `${c.view}/${c.where}/${c.what}/${out.length}` });
 
   /* The home page */
   for (const key of ["name", "intro", "projectsTitle", "experienceTitle", "progressTitle", "doneTitle", "footer"] as const) {
     if (saved[key] === now[key]) continue;
-    const [before, after] = trim(saved[key], now[key]);
+    const [before, after] = trim(plainText(saved[key]), plainText(now[key]));
     const field = { name: "name", intro: "intro", footer: "footer", projectsTitle: "projects-title", experienceTitle: "experience-title", progressTitle: "progress-title", doneTitle: "done-title" }[key];
-    add({ where: "Home page", what: FIELDS[key], before, after, view: "", field, undo: (s) => ({ ...s, [key]: saved[key] }) });
+    const mark = key === "name" || key === "intro" ? part(key) : key === "footer" ? "footer" : undefined;
+    add({ where: "Home page", what: FIELDS[key], before, after, view: "", field, mark, undo: (s) => ({ ...s, [key]: saved[key] }) });
   }
   if (!same(saved.links, now.links))
-    add({ where: "Home page", what: "Links", before: links(saved.links), after: links(now.links), view: "", field: "links-0", undo: (s) => ({ ...s, links: saved.links }) });
+    add({ where: "Home page", what: "Links", before: links(saved.links), after: links(now.links), view: "", field: "links-0", mark: part("links"), undo: (s) => ({ ...s, links: saved.links }) });
   for (const [key, what] of [["photo", "Your photo"], ["banner", "Header photo"]] as const)
     if (!same(saved[key], now[key]))
-      add({ where: "Home page", what, before: saved[key] ? "A photo" : "None", after: !now[key] ? "None" : saved[key] ? "A different photo" : "Added", view: "", undo: (s) => ({ ...s, [key]: saved[key] }) });
+      add({ where: "Home page", what, before: saved[key] ? "A photo" : "None", after: !now[key] ? "None" : saved[key] ? "A different photo" : "Added", view: "", mark: part(key === "photo" ? "photo" : "header"), undo: (s) => ({ ...s, [key]: saved[key] }) });
 
   /* Projects, jobs and sections */
   type Entry = Project | Experience | Section;
@@ -79,30 +112,37 @@ export function findChanges(saved: Site, now: Site): Change[] {
       const view = key === "projects" ? e.id : "";
       const first = `${e.id}-${key === "experience" ? "company" : "title"}`;
       if (!old) {
-        add({ where, what: `New ${one}`, before: "", after: "Added", view, field: first, undo: (s) => put(s, (all) => all.filter((x) => x.id !== e.id)) });
+        add({ where, what: `New ${one}`, before: "", after: "Added", view, field: first, mark: key === "projects" ? undefined : byId(e.id), undo: (s) => put(s, (all) => all.filter((x) => x.id !== e.id)) });
         continue;
       }
       for (const [field, value] of Object.entries(e)) {
         const old1 = (old as unknown as Record<string, unknown>)[field];
         if (field === "id" || same(old1, value)) continue;
         const undo = (s: Site) => put(s, (all) => all.map((x) => (x.id === e.id ? ({ ...x, [field]: old1 } as Entry) : x)));
-        const base = { where, view, undo };
+        const spot: Record<string, string> = { title: "name", summary: "intro", body: "writing", links: "links", images: "photos", model: "model", year: "facts", role: "facts", tools: "facts", inProgress: "facts" };
+        const base = { where, view, undo, mark: key !== "projects" ? byId(e.id) : spot[field] && part(spot[field]) };
         if (field === "look") styles(old1 as Partial<Style>, value as Partial<Style>, base, (s, change) => put(s, (all) => all.map((x) => (x.id === e.id ? ({ ...x, look: change((x as Project).look) } as Entry) : x))));
-        else if (field === "hidden") add({ ...base, what: "On the site", before: old1 ? "Hidden" : "Shown", after: value ? "Hidden" : "Shown" });
+        else if (field === "hidden") add({ ...base, view: "", mark: byId(e.id), what: "On the site", before: old1 ? "Hidden" : "Shown", after: value ? "Hidden" : "Shown" });
         else if (field === "inProgress") add({ ...base, what: "Status", before: old1 ? "In progress" : "Completed", after: value ? "In progress" : "Completed" });
-        else if (field === "size") add({ ...base, view: "", what: "Size on the home page", before: String(old1 || "automatic"), after: String(value || "automatic") });
+        else if (field === "size") add({ ...base, view: "", mark: byId(e.id), what: "Size on the home page", before: String(old1 || "automatic"), after: String(value || "automatic") });
         else if (field === "logo") add({ ...base, what: "Logo", before: old1 ? "A logo" : "None", after: !value ? "None" : old1 ? "A different logo" : "Added" });
         else if (field === "model") add({ ...base, what: "3D model", before: old1 ? "A model" : "None", after: !value ? "Removed" : old1 ? "Changed" : "Added" });
         else if (field === "links") add({ ...base, what: "Links", before: links(old1 as SiteLink[]), after: links(value as SiteLink[]) });
         else if (field === "images") {
           const [a, b] = [(old1 as unknown[]).length, (value as unknown[]).length];
-          add({ ...base, what: "Photos", before: count(a, "photo"), after: a === b ? "Changed or moved" : count(b, "photo") });
+          add({ ...base, what: "Photos and videos", before: a > b ? `${a - b} removed` : "", after: a === b ? "Changed or moved" : b > a ? `${b - a} added` : "" });
         } else if (field === "items") {
-          const [a, b] = [(old1 as unknown[]).length, (value as unknown[]).length];
-          add({ ...base, what: "Entries", before: count(a, "entry", "entries"), after: a === b ? "Edited" : count(b, "entry", "entries") });
+          const say = (all: unknown) => (all as SectionItem[]).map((i) => [i.title, i.date, i.detail].filter(Boolean).map(plainText).join(", ") || "Empty entry");
+          const [before, after] = differ(say(old1), say(value));
+          add({ ...base, what: "Entries", before, after });
+        } else if (field === "body" || field === "text") {
+          const [before, after] = differ(parseBlocks(String(old1)).map(sayBlock), parseBlocks(String(value)).map(sayBlock));
+          add({ ...base, what: "Writing", before, after: after === "Moved" && !before ? "Moved or formatted" : after });
         } else {
-          const [before, after] = trim(String(old1), String(value));
-          add({ ...base, what: FIELDS[field] ?? field, before, after, field: field === "body" || field === "text" ? undefined : `${e.id}-${field}` });
+          const [a, b] = [String(old1), String(value)];
+          const words = field !== "url" && plainText(a) !== plainText(b);
+          const [before, after] = words ? trim(plainText(a), plainText(b)) : field === "url" ? [a, b] : ["", "Formatting"];
+          add({ ...base, what: FIELDS[field] ?? field, before, after, field: `${e.id}-${field}` });
         }
       }
     }
@@ -140,11 +180,23 @@ export function findChanges(saved: Site, now: Site): Change[] {
   }
   if (!same([...saved.resume.hidden].sort(), [...now.resume.hidden].sort()))
     add({ where: "Resume", what: "What it shows", before: `${saved.resume.hidden.length} left off`, after: `${now.resume.hidden.length} left off`, view: "resume", undo: (s) => ({ ...s, resume: { ...s.resume, hidden: saved.resume.hidden } }) });
-  for (const [key, what] of [["css", "CSS"], ["js", "JavaScript"]] as const)
-    if (saved.code[key] !== now.code[key]) {
-      const [before, after] = trim(saved.code[key], now.code[key]);
-      add({ where: "Code", what, before, after, view: "code", field: `code-${key}`, undo: (s) => ({ ...s, code: { ...s.code, [key]: saved.code[key] } }) });
+  for (const now1 of now.code) {
+    const old = saved.code.find((c) => c.id === now1.id);
+    const at = { where: "Code", view: "code", field: `snippet-${now1.id}` };
+    if (!old) add({ ...at, what: now1.name, before: "", after: "Added", undo: (s) => ({ ...s, code: s.code.filter((c) => c.id !== now1.id) }) });
+    else if (!same(old, now1)) {
+      const [before, after] = old.code !== now1.code ? trim(old.code, now1.code) : old.on !== now1.on ? [old.on ? "On" : "Off", now1.on ? "On" : "Off"] : [`${old.name}, ${old.where}`, `${now1.name}, ${now1.where}`];
+      add({ ...at, what: now1.name, before, after, undo: (s) => ({ ...s, code: s.code.map((c) => (c.id === old.id ? old : c)) }) });
     }
+  }
+  saved.code.forEach((old, i) => {
+    if (now.code.some((c) => c.id === old.id)) return;
+    add({ where: "Code", what: `Deleted ${old.name}`, before: old.name, after: "", view: "code", undo: (s) => ({ ...s, code: [...s.code.slice(0, i), old, ...s.code.slice(i)] }) });
+  });
+  if (!same(saved.fonts, now.fonts)) {
+    const names = (s: Site) => s.fonts.map((f) => f.name).join(", ") || "None";
+    add({ where: "Style", what: "Your fonts", before: names(saved), after: names(now), view: "", undo: (s) => ({ ...s, fonts: saved.fonts }) });
+  }
   return out;
 
   function styles(
@@ -155,7 +207,7 @@ export function findChanges(saved: Site, now: Site): Change[] {
   ) {
     for (const key of new Set([...Object.keys(was), ...Object.keys(is)]) as Set<keyof Style>) {
       if (key === "exact" || key === "version" || was[key] === is[key]) continue;
-      const say = (own: Partial<Style>) => (key in own ? styleValue(key, own[key]) : "Same as the site");
+      const say = (own: Partial<Style>) => (key in own ? styleValue(key, own[key], [...saved.fonts, ...now.fonts]) : "Same as the site");
       add({
         ...base,
         what: styleName(key),
@@ -186,4 +238,10 @@ export function findChanges(saved: Site, now: Site): Change[] {
       });
     }
   }
+}
+
+/** One line about a set of changes, such as "Intro, Links and 3 more". */
+export function sayChanges(changes: Change[]): string {
+  const names = [...new Set(changes.map((c) => (/^(Home page|Style|Resume|Code)$/.test(c.where) ? c.what : c.where)))];
+  return names.length > 3 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more` : names.join(", ").replace(/, ([^,]*)$/, " and $1");
 }

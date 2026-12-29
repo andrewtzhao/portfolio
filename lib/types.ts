@@ -4,7 +4,7 @@ export type { Style };
 
 export type SiteLink = { label: string; url: string };
 
-export type SiteImage = { src: string; width: number; height: number; caption: string; size?: "wide" | "half" };
+export type SiteImage = { src: string; width: number; height: number; caption: string; size?: "wide" | "half"; /** A video this picture stands for: an uploaded file, or a YouTube or Vimeo link. */ video?: string };
 
 /** A 3D model, stored as .glb. The sizes in the file, times 1000, are in `unit`. */
 export type SiteModel = { src: string; unit: "mm" | "in" };
@@ -47,15 +47,29 @@ export type Experience = {
 
 export type SectionItem = { id: string; title: string; detail: string; date: string; url: string };
 
-/** A section you added. "list" and "skills" use `items`, "text" uses `text`. */
+/** A section you added. "text" uses `text`, "photos" uses `images`, the rest use `items`. */
 export type Section = {
   id: string;
-  kind: "list" | "skills" | "text";
+  kind: "list" | "skills" | "text" | "numbers" | "quotes" | "photos";
   title: string;
   text: string;
+  images: SiteImage[];
   items: SectionItem[];
   hidden: boolean;
 };
+
+/** Your own code. It runs on the public pages, never in the editor itself. */
+export type Snippet = {
+  id: string;
+  name: string;
+  kind: "js" | "css" | "html";
+  where: "all" | "home" | "projects" | "resume";
+  on: boolean;
+  code: string;
+};
+
+/** A font you uploaded, with a file for each weight. */
+export type OwnFont = { id: string; name: string; files: { src: string; weight: string; italic: boolean }[] };
 
 export type Site = {
   name: string;
@@ -82,8 +96,8 @@ export type Site = {
     /** Ids of what to leave off the resume. */
     hidden: string[];
   };
-  /** Your own code. It runs on the public pages, never in /admin. */
-  code: { css: string; js: string };
+  code: Snippet[];
+  fonts: OwnFont[];
   /** A line at the bottom of every page. */
   footer: string;
 };

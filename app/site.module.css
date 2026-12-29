@@ -517,7 +517,7 @@
   object-fit: contain;
 }
 
-.frame[data-photo-edge="line"] :is(.photos img, .modelBox) {
+.frame[data-photo-edge="line"] :is(.photos :is(img, video), .modelBox) {
   outline: 1px solid var(--line);
   outline-offset: -1px;
 }
@@ -537,19 +537,19 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 26%, transparent);
 }
 
-.frame[data-photo-edge="shadow"] :is(.cover, .photos img, .modelBox) {
+.frame[data-photo-edge="shadow"] :is(.cover, .photos :is(img, video), .modelBox) {
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 12px 32px -8px rgb(0 0 0 / 0.18);
 }
 
-.frame:is([data-photo-color="gray"], [data-photo-color="wake"]) :is(.cover img, .photos img) {
+.frame:is([data-photo-color="gray"], [data-photo-color="wake"]) :is(.cover, .photos) :is(img, video) {
   filter: grayscale(1);
 }
 
-.frame[data-photo-color="wake"] :is(.cover img, .photos img) {
+.frame[data-photo-color="wake"] :is(.cover, .photos) :is(img, video) {
   transition: filter 0.4s, transform 0.8s cubic-bezier(0.2, 0, 0, 1);
 }
 
-.frame[data-photo-color="wake"] :is(.project:hover .cover img, .project:focus-visible .cover img, .photos img:hover) {
+.frame[data-photo-color="wake"] :is(.project:hover .cover :is(img, video), .project:focus-visible .cover :is(img, video), .photos :is(img, video):hover) {
   filter: none;
 }
 
@@ -874,6 +874,60 @@ a.project:focus-visible {
   margin: 0;
 }
 
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: calc(var(--space) * 28px) 32px;
+}
+
+.numbers > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.numbers dd {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 2.1em;
+  font-stretch: var(--display-width);
+  font-weight: var(--weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+
+.numbers dt {
+  color: var(--muted);
+}
+
+.quotes {
+  display: grid;
+  gap: calc(var(--space) * 36px);
+}
+
+.quotes figure {
+  margin: 0;
+}
+
+.quotes blockquote {
+  max-width: 34em;
+  margin: 0;
+  font-size: 1.2em;
+  line-height: 1.5;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+
+.quotes figcaption {
+  margin-top: 10px;
+}
+
+.quotes figcaption span {
+  margin-left: 10px;
+  color: var(--muted);
+}
+
 /* Project page */
 
 .back {
@@ -954,7 +1008,7 @@ a.project:focus-visible {
   scroll-snap-align: start;
 }
 
-.frame[data-gallery="strip"] .photos img {
+.frame[data-gallery="strip"] .photos :is(img, .clip) {
   width: auto;
   max-width: 100%;
   height: min(56vh, 440px);
@@ -1059,8 +1113,210 @@ a.project:focus-visible {
   margin-top: 6px;
 }
 
-.writeup > :is(.specs, pre, blockquote, .video, .live) {
+.writeup > :is(.specs, pre, blockquote, .live) {
   margin-top: 24px;
+}
+
+.writeup ol {
+  margin-top: 12px;
+  padding-left: 22px;
+}
+
+.writeup ol li + li {
+  margin-top: 6px;
+}
+
+.writeup hr {
+  margin-block: 40px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.writeup .noteBox,
+.noteBox {
+  margin-top: 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.equation {
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin-top: 20px;
+  padding-block: 4px;
+  overflow-wrap: normal;
+}
+
+.inline,
+.file {
+  margin-top: 28px;
+}
+
+.inline > img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+}
+
+.inline audio {
+  display: block;
+  width: 100%;
+}
+
+/* A video keeps its own shape. */
+.clip {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 85vh;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.cover .clip {
+  height: 100%;
+  border-radius: 0;
+  object-fit: cover;
+}
+
+.embed,
+.file iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.embed[data-shape="short"] {
+  height: 152px;
+  aspect-ratio: auto;
+  border: 0;
+}
+
+.file iframe {
+  aspect-ratio: 4 / 5;
+  max-height: 80vh;
+  margin-bottom: 10px;
+}
+
+.action a {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 9px 16px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--page);
+  font-size: 0.9333em;
+  font-weight: 500;
+  text-decoration: none;
+  transition: opacity 0.15s;
+}
+
+.action a:hover {
+  opacity: 0.85;
+}
+
+.more {
+  margin-top: 16px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+
+.more + .more {
+  margin-top: 0;
+  border-top: 0;
+}
+
+.more summary {
+  cursor: pointer;
+  font-weight: 520;
+}
+
+.compare {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+  user-select: none;
+}
+
+.compare img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.compare img + img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: cover;
+  clip-path: inset(0 calc(100% - var(--at)) 0 0);
+}
+
+.compare span {
+  position: absolute;
+  inset-block: 0;
+  left: var(--at);
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15);
+}
+
+.compare span::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15), 0 2px 8px rgb(0 0 0 / 0.2);
+  translate: -50% -50%;
+}
+
+.compare input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+.compare:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.frame mark {
+  padding: 0.05em 0.15em;
+  border-radius: 3px;
+  background: light-dark(#fdeeb0, #5c4a0e);
+  color: inherit;
+}
+
+/* A color you picked, kept readable in light and dark. */
+.tinted {
+  color: light-dark(color-mix(in oklab, var(--tint) 88%, #000), color-mix(in oklab, var(--tint) 62%, #fff));
+}
+
+.frame :is(sup, sub) {
+  font-size: 0.72em;
+  line-height: 0;
+}
+
+.inline figcaption {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.94em;
 }
 
 .specs dt {

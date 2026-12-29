@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { SiteImage } from "./types";
+import type { OwnFont, SiteImage } from "./types";
 
 /* To add a font: install its @fontsource-variable package, import it in app/layout.tsx, and list it here. */
 
@@ -25,11 +25,26 @@ export const FONTS = {
 
 export type FontId = keyof typeof FONTS;
 export const FONT_IDS = Object.keys(FONTS) as FontId[];
+/** A font you uploaded is "own-" and its id. */
+export type FontPick = FontId | `own-${string}`;
+
+const fontOf = (id: FontPick): Font => (id.startsWith("own-") ? { name: "Your font", family: id, kind: "sans", tracking: "-0.02em" } : FONTS[id as FontId]);
+
+/** The @font-face rules for fonts you uploaded. */
+export const fontFaces = (fonts: OwnFont[]) =>
+  fonts
+    .flatMap((f) =>
+      f.files.map(
+        (x) =>
+          `@font-face{font-family:"own-${f.id}";src:url("${x.src}");font-weight:${f.files.length === 1 && !x.weight.includes(" ") ? "100 900" : x.weight};font-style:${x.italic ? "italic" : "normal"};font-display:swap}`,
+      ),
+    )
+    .join("");
 
 const BACKUP = { sans: "system-ui, sans-serif", serif: "Georgia, serif", mono: "ui-monospace, monospace" };
 
-export function fontStyle(id: FontId): CSSProperties {
-  const font: Font = FONTS[id];
+export function fontStyle(id: FontPick): CSSProperties {
+  const font = fontOf(id);
   return { fontFamily: `"${font.family}", ${BACKUP[font.kind]}`, fontStretch: font.width ?? "100%" };
 }
 
@@ -41,8 +56,6 @@ const CHOICES = {
   titleColor: ["ink", "accent"],
   pattern: ["none", "grid", "dots", "lines"],
 
-  headingFont: FONT_IDS,
-  bodyFont: FONT_IDS,
   nameSize: ["small", "medium", "large", "huge"],
   headings: ["quiet", "loud"],
   weight: ["medium", "light", "bold", "black"],
@@ -64,6 +77,8 @@ const CHOICES = {
   photoFit: ["fill", "fit"],
   photoEdge: ["line", "none", "shadow"],
   photoColor: ["color", "gray", "wake"],
+  videoPlay: ["click", "loop"],
+  coverVideo: ["hover", "loop", "off"],
   card: ["plain", "outline", "filled"],
   hover: ["zoom", "none", "lift"],
   status: ["groups", "label", "hide"],
@@ -116,6 +131,8 @@ const VERSION = 2;
 type Choices = typeof CHOICES;
 export type Style = { [K in keyof Choices]: Choices[K][number] } & {
   version: number;
+  headingFont: FontPick;
+  bodyFont: FontPick;
   /** "#rrggbb" */
   color: string;
   /** "#rrggbb", used when `page` is "custom". */
@@ -140,6 +157,9 @@ const hex = (value: unknown, backup: string) => {
   return /^#[0-9a-f]{6}$/.test(v) ? v : backup;
 };
 
+const font = (value: unknown): FontPick =>
+  typeof value === "string" && (/^own-[\w-]{1,40}$/.test(value) || value in FONTS) ? (value as FontPick) : "inter";
+
 /** Fills in anything missing or unknown, so older saved sites keep working. */
 export function cleanStyle(value: unknown): Style {
   const given = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
@@ -151,6 +171,8 @@ export function cleanStyle(value: unknown): Style {
   return {
     ...Object.fromEntries(picked),
     version: VERSION,
+    headingFont: font(v.headingFont),
+    bodyFont: font(v.bodyFont),
     color: hex(v.color, COLORS[0].value),
     pageColor: hex(v.pageColor, "#eef2f6"),
     inkColor: hex(v.inkColor, "#1b1c1f"),
@@ -219,7 +241,7 @@ export function styleProps(s: Style, banner: SiteImage | null) {
       look[key],
     ]),
   );
-  const heading: Font = FONTS[s.headingFont];
+  const heading = fontOf(s.headingFont);
   const { name, text, leading, tracking, portrait, gap, logo, column, space, radius } = s.exact;
   const exact = {
     "--name": name && `min(${name}px, 13vw)`,

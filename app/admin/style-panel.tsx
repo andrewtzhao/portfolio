@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { COLORS, DEFAULT_STYLE, EXACT_OF, FONT_IDS, FONTS, fontStyle, RANGES, type RangeKey, type Style } from "@/lib/style";
-import type { SiteImage } from "@/lib/types";
+import { COLORS, DEFAULT_STYLE, FONT_IDS, FONTS, fontStyle, type FontId, type FontPick, RANGES, type RangeKey, type Style } from "@/lib/style";
+import type { OwnFont, SiteImage } from "@/lib/types";
 import styles from "./admin.module.css";
-import { cx, FileButton, Icon, IconButton, uploadPhoto, useUploads, type IconName } from "./ui";
+import { uploadFile } from "./actions";
+import { MenuButton } from "./menu";
+import { cx, FileButton, Icon, IconButton, useUploads, type IconName } from "./ui";
+import { uploadPhoto } from "./upload";
 
 type Settings = Omit<Style, "color" | "pageColor" | "inkColor" | "exact" | "version" | "headingFont" | "bodyFont">;
 
@@ -230,6 +233,18 @@ const OPTIONS: Options = {
       wake: ["Color on mouse over", <Icon key="i" name="sun" />],
     },
   },
+  videoPlay: {
+    name: "Videos",
+    choices: { click: ["Play when clicked", <Icon key="i" name="play" />], loop: ["Play by themselves, without sound", <Icon key="i" name="redo" />] },
+  },
+  coverVideo: {
+    name: "Cover videos",
+    choices: {
+      hover: ["Play on mouse over", <Icon key="i" name="play" />],
+      loop: ["Always play", <Icon key="i" name="redo" />],
+      off: ["Show a picture", <Icon key="i" name="photo" />],
+    },
+  },
   status: {
     name: "In progress and completed",
     choices: {
@@ -415,8 +430,9 @@ const OTHER_NAMES: Record<string, string> = {
 
 /** What to call a setting and its value in the list of changes. */
 export const styleName = (key: string) => OPTIONS[key as keyof Settings]?.name ?? OTHER_NAMES[key] ?? key;
-export function styleValue(key: string, value: unknown): string {
-  if (key === "headingFont" || key === "bodyFont") return FONTS[value as Style["bodyFont"]].name;
+export const fontName = (id: FontPick, own: OwnFont[]) => own.find((f) => `own-${f.id}` === id)?.name ?? FONTS[id as FontId]?.name ?? "A removed font";
+export function styleValue(key: string, value: unknown, own: OwnFont[] = []): string {
+  if (key === "headingFont" || key === "bodyFont") return fontName(value as FontPick, own);
   if (key === "color") return COLORS.find((c) => c.value === value)?.name ?? String(value);
   const choices = OPTIONS[key as keyof Settings]?.choices as Record<string, Option> | undefined;
   return choices?.[value as string]?.[0] ?? String(value);
@@ -424,39 +440,90 @@ export function styleValue(key: string, value: unknown): string {
 export const exactName = (key: RangeKey) => EXACT[key].name;
 export const exactValue = (key: RangeKey, n: number | undefined) => (n === undefined ? "Automatic" : `${n}${EXACT[key].unit}`);
 
-type Row = keyof Settings | { exact: RangeKey };
-const TABS: { id: string; icon: IconName; name: string; on: "both" | "site" | "project"; rows: Row[] }[] = [
-  { id: "color", icon: "color", name: "Color", on: "both", rows: ["page", "theme", "ink", "titleColor", "pattern"] },
+type Row = keyof Settings | "color" | "headingFont" | "bodyFont" | { exact: RangeKey };
+type Set = { name: string; main: Row[]; more?: Row[] };
+type Group = Set & { id: string; icon: IconName; on: "both" | "site" | "project" };
+
+/** Settings by what they change. The rarely used ones wait under More. */
+const GROUPS: Group[] = [
+  { id: "look", icon: "color", name: "Look", on: "both", main: ["color", "page", "theme", { exact: "radius" }], more: ["ink", "titleColor", "pattern", "motion"] },
   {
     id: "text",
     icon: "text",
     name: "Text",
     on: "both",
-    rows: ["nameSize", { exact: "name" }, "weight", "slant", "letterCase", "headings", "textSize", { exact: "text" }, { exact: "leading" }, { exact: "tracking" }],
+    main: ["headingFont", "bodyFont", { exact: "text" }, { exact: "name" }, "weight"],
+    more: ["headings", { exact: "leading" }, { exact: "tracking" }, "slant", "letterCase"],
   },
-  { id: "header", icon: "header", name: "Header", on: "both", rows: ["header", "headerSize", "headerLine", "align", "links", "nav"] },
-  { id: "you", icon: "photo", name: "Your photo", on: "site", rows: ["portrait", "portraitSide", { exact: "portrait" }] },
+  { id: "layout", icon: "page", name: "Page", on: "both", main: [{ exact: "column" }, { exact: "space" }, "nav"], more: ["sectionLayout", "sectionLines"] },
+  { id: "header", icon: "header", name: "Header", on: "both", main: ["header", "align", "links"], more: ["headerSize", "headerLine", "portrait", { exact: "portrait" }, "portraitSide"] },
   {
     id: "projects",
-    icon: "bullet",
-    name: "Projects on the home page",
+    icon: "photo",
+    name: "Projects",
     on: "site",
-    rows: ["layout", { exact: "gap" }, "photoShape", "photoFit", "photoEdge", "photoColor", "card", "hover", "status", "years", "summaries", "tools"],
+    main: ["layout", "photoShape", "card", "status"],
+    more: [{ exact: "gap" }, "hover", "coverVideo", "photoFit", "photoEdge", "photoColor", "years", "summaries", "tools"],
   },
-  { id: "project", icon: "cube", name: "Project pages", on: "both", rows: ["projectLayout", "gallery", "facts", "modelLook", "modelSizes", "modelSpin", "modelBack", "nextLink"] },
-  { id: "experience", icon: "work", name: "Experience", on: "site", rows: ["jobs", "dates", "jobLines", "logoShape", "logoColor", "logoSize", { exact: "logo" }] },
+  { id: "experience", icon: "work", name: "Experience", on: "site", main: ["jobs", { exact: "logo" }, "dates"], more: ["logoShape", "logoColor", "jobLines"] },
   {
-    id: "page",
-    icon: "page",
-    name: "Page",
+    id: "project",
+    icon: "cube",
+    name: "Project pages",
     on: "both",
-    rows: ["width", { exact: "column" }, "spacing", { exact: "space" }, "corners", { exact: "radius" }, "sectionLayout", "sectionLines", "motion"],
+    main: ["projectLayout", "gallery", "facts"],
+    more: ["videoPlay", "photoEdge", "photoColor", "modelLook", "modelSizes", "modelSpin", "modelBack", "nextLink"],
   },
 ];
+
+/** What shows when you click a part of the page, by its data-area. */
+const AREAS: Record<string, Set> = {
+  header: { name: "Header", main: ["header", "align", { exact: "name" }, "headingFont"], more: ["weight", "headerSize", "headerLine", "letterCase", "slant"] },
+  photo: { name: "Your photo", main: ["portrait", { exact: "portrait" }, "portraitSide"] },
+  links: { name: "Links", main: ["links"] },
+  projects: GROUPS[4],
+  experience: GROUPS[5],
+  section: { name: "Section", main: ["headings", "sectionLayout", "sectionLines", { exact: "space" }] },
+  gallery: { name: "Photos and videos", main: ["gallery", "videoPlay", { exact: "radius" }], more: ["photoEdge", "photoColor"] },
+  model: { name: "3D model", main: ["modelLook", "modelBack", "modelSizes", "modelSpin"] },
+  facts: { name: "Details", main: ["facts"] },
+  writing: { name: "Writing", main: ["bodyFont", { exact: "text" }, { exact: "leading" }, "projectLayout"], more: ["headingFont", "headings", { exact: "tracking" }] },
+};
 /** These only do something on the home page. */
-const HOME_ONLY: Row[] = ["sectionLayout", "sectionLines"];
-/** These only show on home, but a project can still have its own. */
-const PROJECT_EXTRA: Row[] = ["photoEdge", "photoColor"];
+const HOME_ONLY: Row[] = ["sectionLayout", "sectionLines", "portrait", "portraitSide"];
+
+/** Settings that are only on or off: the value for off, then for on. */
+const SWITCHES: { [K in keyof Settings]?: [Settings[K], Settings[K]] } = {
+  headerLine: ["none", "line"], nav: ["hide", "show"], years: ["hide", "show"], summaries: ["hide", "show"], tools: ["hide", "show"],
+  nextLink: ["hide", "show"], modelSizes: ["hide", "show"], modelSpin: ["none", "slow"], modelBack: ["none", "tile"], jobLines: ["none", "line"],
+  sectionLines: ["none", "line"], motion: ["none", "fade"], slant: ["none", "italic"], titleColor: ["ink", "accent"],
+};
+const SWITCH_NAMES: { [K in keyof Settings]?: string } = { motion: "Fade in while scrolling", titleColor: "Titles in the main color", modelSpin: "Turn slowly", modelBack: "Background behind 3D", modelSizes: "Show 3D sizes" };
+
+const rowName = (row: Row) =>
+  typeof row === "object" ? EXACT[row.exact].name : row in OPTIONS ? (SWITCH_NAMES[row as keyof Settings] ?? OPTIONS[row as keyof Settings].name) : OTHER_NAMES[row];
+const rowId = (row: Row) => (typeof row === "object" ? `exact-${row.exact}` : row);
+const rowWords = (row: Row) =>
+  `${rowName(row)} ${typeof row === "string" && row in OPTIONS ? Object.values(OPTIONS[row as keyof Settings].choices).map((c) => (c as Option)[0]).join(" ") : ""}`.toLowerCase();
+
+/** Every setting by name, for the command menu. */
+export const allSettings = GROUPS.flatMap((g) => [...g.main, ...(g.more ?? [])].map((row) => ({ name: rowName(row), group: g.name, icon: g.icon })));
+
+/* Your own fonts */
+
+const WEIGHTS: [RegExp, string][] = [
+  [/variable|\[wght|[-_ ]vf\b/i, "100 900"], [/thin|hairline/i, "100"], [/(extra|ultra)[-_ ]?light/i, "200"], [/semi[-_ ]?light/i, "300"], [/light|leicht/i, "300"],
+  [/(semi|demi)[-_ ]?bold|halbfett/i, "600"], [/(extra|ultra)[-_ ]?bold/i, "800"], [/black|heavy/i, "900"], [/bold|fett/i, "700"], [/medium|kr[aä]ftig/i, "500"],
+];
+/** "Acme-BoldItalic.woff2" is the bold italic of Acme. */
+function readFontName(file: string) {
+  const name = file.replace(/\.\w+$/, "").replace(/([a-z])([A-Z])/g, "$1 $2");
+  const family = name
+    .replace(/[-_ ]?(variable|\[[^\]]*\]|vf|thin|hairline|(extra|ultra|semi|demi)?[-_ ]?(light|bold)|black|heavy|medium|regular|normal|book|roman|italic|oblique|web)(?![a-z])/gi, "")
+    .replace(/[-_]+/g, " ")
+    .trim();
+  return { family: family || name, weight: WEIGHTS.find(([test]) => test.test(name))?.[1] ?? "400", italic: /italic|oblique|kursiv/i.test(name) };
+}
 
 /**
  * `value` is what the page looks like now. `own` holds the settings made here: all of them
@@ -468,9 +535,14 @@ export function StylePanel({
   project,
   scope,
   banner,
+  fonts,
+  area,
+  start,
+  onArea,
   onScope,
   onChange,
   onBanner,
+  onFonts,
   onClose,
 }: {
   value: Style;
@@ -479,33 +551,33 @@ export function StylePanel({
   project: string;
   scope: "site" | "project";
   banner: SiteImage | null;
+  fonts: OwnFont[];
+  /** The part of the page that was clicked. */
+  area: string;
+  /** What to search for when it opens. */
+  start: string;
+  onArea: (area: string) => void;
   onScope: (scope: "site" | "project") => void;
   onChange: (change: (own: Partial<Style>) => Partial<Style>) => void;
   onBanner: (banner: SiteImage | null) => void;
+  onFonts: (change: (now: OwnFont[]) => OwnFont[]) => void;
   onClose: () => void;
 }) {
-  const [picked, setTab] = useState("color");
+  const [open, setOpen] = useState("look");
+  const [more, setMore] = useState("");
+  const [query, setQuery] = useState(start);
   const { busy, error, run } = useUploads();
   const one = scope === "project";
-  const tabs = TABS.filter((t) => t.on === "both" || t.on === scope);
-  const tab = tabs.find((t) => t.id === picked) ?? tabs[0];
   const custom = !COLORS.some((c) => c.value === value.color);
   const resetName = one ? "Same as the site" : "Back to the default";
+  const usable = (row: Row) => !(one && HOME_ONLY.includes(row)) && !(row === "theme" && value.page === "custom");
 
-  const set = (patch: Partial<Style>) =>
-    onChange((now) => {
-      const exact = { ...now.exact };
-      // Picking a ready-made size replaces the exact one.
-      for (const key of Object.keys(patch) as (keyof Style)[]) if (EXACT_OF[key]) delete exact[EXACT_OF[key]];
-      return { ...now, ...patch, exact };
-    });
-  const reset = (...keys: (keyof Style)[]) =>
+  const set = (patch: Partial<Style>) => onChange((now) => ({ ...now, ...patch }));
+  const reset = (key: keyof Style) =>
     onChange((now) => {
       const next = { ...now };
-      for (const key of keys) {
-        if (one) delete next[key];
-        else Object.assign(next, { [key]: DEFAULT_STYLE[key] });
-      }
+      if (one) delete next[key];
+      else Object.assign(next, { [key]: DEFAULT_STYLE[key] });
       return next;
     });
   const setExact = (key: RangeKey, n?: number) =>
@@ -520,10 +592,33 @@ export function StylePanel({
   const resetButton = (on: boolean, name: string, onClick: () => void) =>
     on && <IconButton icon="undo" label={`${name}: ${resetName.toLowerCase()}`} data-tip={resetName} onClick={onClick} />;
 
-  const row = (item: Row) => {
+  const colorPick = (key: "pageColor" | "inkColor", name: string) => (
+    <input className={styles.colorPick} type="color" aria-label={name} value={value[key]} onChange={(e) => set({ [key]: e.target.value })} />
+  );
+
+  const row = (item: Row): ReactNode => {
+    if (!usable(item)) return null;
     if (typeof item === "object") return exactRow(item.exact);
+    if (item === "color") return colorRow;
+    if (item === "headingFont" || item === "bodyFont") return fontRow(item);
+    const name = rowName(item);
+    const flip = SWITCHES[item] as [string, string] | undefined;
+    if (flip)
+      return (
+        <div key={item} className={styles.line}>
+          <label htmlFor={`style-${item}`}>{name}</label>
+          {resetButton(changed(item), name, () => reset(item))}
+          <input
+            id={`style-${item}`}
+            type="checkbox"
+            role="switch"
+            className={styles.switch}
+            checked={value[item] === flip[1]}
+            onChange={(e) => set({ [item]: flip[Number(e.target.checked)] } as Partial<Style>)}
+          />
+        </div>
+      );
     const choices = Object.entries(OPTIONS[item].choices) as [string, Option][];
-    const { name } = OPTIONS[item];
     return (
       <fieldset key={item} className={styles.choices}>
         <legend>
@@ -533,143 +628,17 @@ export function StylePanel({
         <div className={styles.pictures}>
           {choices.map(([id, [choice, picture]]) => (
             <label key={id} title={choice}>
-              <input
-                type="radio"
-                name={`style-${item}`}
-                aria-label={choice}
-                checked={value[item] === id}
-                onChange={() => set({ [item]: id } as Partial<Style>)}
-              />
+              <input type="radio" name={`style-${item}`} aria-label={choice} checked={value[item] === id} onChange={() => set({ [item]: id } as Partial<Style>)} />
               {picture}
             </label>
           ))}
         </div>
         {item === "page" && value.page === "custom" && colorPick("pageColor", "Background color")}
         {item === "ink" && value.ink === "custom" && colorPick("inkColor", "Text color")}
-      </fieldset>
-    );
-  };
-
-  const exactRow = (key: RangeKey) => {
-    const [min, max, step] = RANGES[key];
-    const { name, unit, base } = EXACT[key];
-    const n = value.exact[key] ?? base(value);
-    return (
-      <div key={key} className={styles.slider}>
-        <label htmlFor={`exact-${key}`}>{name}</label>
-        <output>{`${n}${unit}`}</output>
-        {resetButton(own.exact?.[key] !== undefined, name, () => setExact(key))}
-        <input
-          id={`exact-${key}`}
-          type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={n}
-          onChange={(e) => setExact(key, Number(e.target.value))}
-        />
-      </div>
-    );
-  };
-
-  const colorPick = (key: "pageColor" | "inkColor", name: string) => (
-    <input
-      className={styles.colorPick}
-      type="color"
-      aria-label={name}
-      value={value[key]}
-      onChange={(e) => set({ [key]: e.target.value })}
-    />
-  );
-
-  const fonts = (key: "headingFont" | "bodyFont") => (
-    <label className={styles.fontPick}>
-      {OTHER_NAMES[key]}
-      <select value={value[key]} style={fontStyle(value[key])} onChange={(e) => set({ [key]: e.target.value } as Partial<Style>)}>
-        {FONT_IDS.map((id) => (
-          <option key={id} value={id} style={fontStyle(id)}>
-            {FONTS[id].name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-
-  const rows = one ? tab.rows.filter((r) => !HOME_ONLY.includes(r)).concat(tab.id === "project" ? PROJECT_EXTRA : []) : tab.rows;
-
-  return (
-    <aside
-      id="side-panel"
-      className={styles.stylePanel}
-      aria-label="Style"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
-      }}
-    >
-      <div className={styles.styleHead}>
-        <div className={styles.tabs} role="group" aria-label="Style settings">
-          {tabs.map((t) => (
-            <IconButton key={t.id} icon={t.icon} label={t.name} aria-pressed={tab.id === t.id} onClick={() => setTab(t.id)} />
-          ))}
-        </div>
-        <IconButton id="side-close" icon="close" label="Close style" onClick={onClose} />
-      </div>
-
-      <div className={styles.settings}>
-        {project && (
-          <div className={styles.scope} role="group" aria-label="What to style">
-            <button type="button" aria-pressed={one} onClick={() => onScope("project")}>
-              This project
-            </button>
-            <button type="button" aria-pressed={!one} onClick={() => onScope("site")}>
-              Whole site
-            </button>
-          </div>
-        )}
-        <h2>{tab.name}</h2>
-
-        {tab.id === "color" && (
-          <fieldset className={styles.choices}>
-            <legend>
-              Main color <span>{COLORS.find((c) => c.value === value.color)?.name ?? "Your own"}</span>
-            </legend>
-            {resetButton(changed("color"), "Main color", () => reset("color"))}
-            <div className={styles.swatches}>
-              {COLORS.map((c) => (
-                <label key={c.value} className={styles.swatch} style={{ background: c.value }} title={c.name}>
-                  <input
-                    type="radio"
-                    name="style-color"
-                    aria-label={c.name}
-                    checked={value.color === c.value}
-                    onChange={() => set({ color: c.value })}
-                  />
-                </label>
-              ))}
-              <label
-                className={cx(styles.swatch, styles.anyColor)}
-                data-on={custom || undefined}
-                style={custom ? { background: value.color } : undefined}
-                title="Pick any color"
-              >
-                <input type="color" aria-label="Pick any main color" value={value.color} onChange={(e) => set({ color: e.target.value })} />
-              </label>
-            </div>
-          </fieldset>
-        )}
-        {tab.id === "text" && (
-          <>
-            {fonts("headingFont")}
-            {fonts("bodyFont")}
-          </>
-        )}
-        {rows.map((item) => (item === "theme" && value.page === "custom" ? null : row(item)))}
-
-        {tab.id === "header" && value.header === "photo" && !one && (
+        {item === "header" && value.header === "photo" && !one && (
           <div className={styles.panelActions}>
             <FileButton
               className={styles.button}
-              label={banner ? "Change header photo" : "Choose a header photo"}
               accept="image/*"
               disabled={busy}
               onPick={(files) =>
@@ -682,15 +651,208 @@ export function StylePanel({
               }
             >
               <Icon name={busy ? "wait" : "upload"} />
-              Header photo
+              {banner ? "Change photo" : "Choose a photo"}
             </FileButton>
             {banner && <IconButton icon="trash" label="Remove header photo" disabled={busy} onClick={() => onBanner(null)} />}
           </div>
         )}
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
+      </fieldset>
+    );
+  };
+
+  const exactRow = (key: RangeKey) => {
+    const [min, max, step] = RANGES[key];
+    const { name, unit, base } = EXACT[key];
+    const n = value.exact[key] ?? base(value);
+    return (
+      <div key={key} className={styles.line}>
+        <label htmlFor={`exact-${key}`}>{name}</label>
+        {resetButton(own.exact?.[key] !== undefined, name, () => setExact(key))}
+        <input id={`exact-${key}`} type="range" min={min} max={max} step={step} value={n} onChange={(e) => setExact(key, Number(e.target.value))} />
+        <output>{`${n}${unit}`}</output>
       </div>
+    );
+  };
+
+  const colorRow = (
+    <fieldset key="color" className={styles.choices}>
+      <legend>
+        Main color <span>{COLORS.find((c) => c.value === value.color)?.name ?? "Your own"}</span>
+      </legend>
+      {resetButton(changed("color"), "Main color", () => reset("color"))}
+      <div className={styles.swatches}>
+        {COLORS.map((c) => (
+          <label key={c.value} className={styles.swatch} style={{ background: c.value }} title={c.name}>
+            <input type="radio" name="style-color" aria-label={c.name} checked={value.color === c.value} onChange={() => set({ color: c.value })} />
+          </label>
+        ))}
+        <label className={cx(styles.swatch, styles.anyColor)} data-on={custom || undefined} style={custom ? { background: value.color } : undefined} title="Pick any color">
+          <input type="color" aria-label="Pick any main color" value={value.color} onChange={(e) => set({ color: e.target.value })} />
+        </label>
+      </div>
+    </fieldset>
+  );
+
+  const addFonts = (key: "headingFont" | "bodyFont") => (files: File[]) => {
+    const added: Record<string, string> = {};
+    run(files, async (file) => {
+      if (!/\.(ttf|otf|woff2?)$/i.test(file.name)) return "Use a TTF, OTF, WOFF or WOFF2 file.";
+      if (/trial|\btest\b|unlicensed/i.test(file.name)) return "This is a trial font. Its license doesn't cover public websites.";
+      if (file.size > 3_900_000) return "This is over 4 MB. Use the WOFF2 version.";
+      const form = new FormData();
+      form.set("file", file);
+      const sent = await uploadFile(form);
+      if (!sent.ok) return sent.error;
+      const { family, weight, italic } = readFontName(file.name);
+      const known = fonts.find((f) => f.name === family)?.id;
+      const id = (added[family] ??= known ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+      onFonts((now) => {
+        const entry = { src: sent.src, weight, italic };
+        const old = now.find((f) => f.id === id);
+        if (!old) return [...now, { id, name: family, files: [entry] }];
+        return now.map((f) => (f.id === id ? { ...f, files: [...f.files.filter((x) => x.weight !== weight || x.italic !== italic), entry] } : f));
+      });
+      set({ [key]: `own-${id}` } as Partial<Style>);
+      return "";
+    });
+  };
+
+  const fontRow = (key: "headingFont" | "bodyFont") => (
+    <div key={key} className={styles.line}>
+      <label htmlFor={`style-${key}`}>{OTHER_NAMES[key]}</label>
+      {resetButton(changed(key), OTHER_NAMES[key], () => reset(key))}
+      <select id={`style-${key}`} value={value[key]} style={fontStyle(value[key])} onChange={(e) => set({ [key]: e.target.value } as Partial<Style>)}>
+        {fonts.length > 0 && (
+          <optgroup label="Yours">
+            {fonts.map((f) => (
+              <option key={f.id} value={`own-${f.id}`}>
+                {f.name}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        <optgroup label="Ready to use">
+          {FONT_IDS.map((id) => (
+            <option key={id} value={id} style={fontStyle(id)}>
+              {FONTS[id].name}
+            </option>
+          ))}
+        </optgroup>
+      </select>
+      <FileButton label="Upload your own font" className={styles.iconButton} accept=".ttf,.otf,.woff,.woff2" multiple disabled={busy} onPick={addFonts(key)}>
+        <Icon name={busy ? "wait" : "upload"} />
+      </FileButton>
+    </div>
+  );
+
+  const rows = (id: string, { main, more: rest = [] }: Set) => {
+    const extra = rest.filter(usable);
+    return (
+      <div className={styles.settings}>
+        {main.map(row)}
+        {id === "text" && fonts.length > 0 && (
+          <ul className={styles.ownFonts}>
+            {fonts.map((f) => (
+              <li key={f.id}>
+                <span style={fontStyle(`own-${f.id}`)}>{f.name}</span>
+                <small>{f.files.length === 1 ? "1 file" : `${f.files.length} files`}</small>
+                <MenuButton label={`Options for ${f.name}`} icon="more" items={() => [{ name: "Remove this font", icon: "trash", danger: true, run: () => onFonts((now) => now.filter((x) => x.id !== f.id)) }]} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {more === id && extra.map(row)}
+        {extra.length > 0 && (
+          <button type="button" className={styles.moreButton} aria-expanded={more === id} onClick={() => setMore(more === id ? "" : id)}>
+            {more === id ? "Less" : "More"}
+            <Icon name={more === id ? "up" : "down"} />
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const groups = GROUPS.filter((g) => g.on === "both" || g.on === scope);
+  const words = query.trim().toLowerCase();
+  const seen: string[] = [];
+  const found = groups
+    .map((g) => ({
+      ...g,
+      hits: [...g.main, ...(g.more ?? [])].filter((r) => {
+        if (!usable(r) || seen.includes(rowId(r)) || !(`${g.name.toLowerCase()} ${rowWords(r)}`).includes(words)) return false;
+        seen.push(rowId(r));
+        return true;
+      }),
+    }))
+    .filter((g) => g.hits.length);
+  const part = AREAS[area];
+
+  return (
+    <aside
+      id="side-panel"
+      className={styles.stylePanel}
+      aria-label="Customize"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+      }}
+    >
+      <div className={styles.styleHead}>
+        <div className={styles.menuSearch}>
+          <Icon name="search" />
+          <input id="style-search" value={query} placeholder="Find a setting" aria-label="Find a setting" onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <IconButton id="side-close" icon="close" label="Close" onClick={onClose} />
+      </div>
+      {project && (
+        <div className={styles.scopeRow}>
+          <div className={styles.scope} role="group" aria-label="What to change">
+            <button type="button" aria-pressed={one} onClick={() => onScope("project")}>
+              This project
+            </button>
+            <button type="button" aria-pressed={!one} onClick={() => onScope("site")}>
+              Whole site
+            </button>
+          </div>
+        </div>
+      )}
+      <p className={styles.error} role="alert">
+        {error}
+      </p>
+
+      {words ? (
+        found.length ? (
+          found.map((g) => (
+            <section key={g.id} className={styles.found}>
+              <h2>{g.name}</h2>
+              <div className={styles.settings}>{g.hits.map(row)}</div>
+            </section>
+          ))
+        ) : (
+          <p className={styles.nothing}>Nothing found</p>
+        )
+      ) : part ? (
+        <section>
+          <button type="button" className={styles.areaBack} onClick={() => onArea("")}>
+            <Icon name="back" />
+            All settings
+          </button>
+          <h2 className={styles.areaTitle}>{part.name}</h2>
+          {rows(`area-${area}`, part)}
+        </section>
+      ) : (
+        groups.map((g) => (
+          <section key={g.id} className={styles.settingGroup} data-open={open === g.id || undefined}>
+            <h2>
+              <button type="button" aria-expanded={open === g.id} onClick={() => setOpen(open === g.id ? "" : g.id)}>
+                <Icon name={g.icon} />
+                {g.name}
+                <Icon name={open === g.id ? "up" : "down"} />
+              </button>
+            </h2>
+            {open === g.id && rows(g.id, g)}
+          </section>
+        ))
+      )}
     </aside>
   );
 }

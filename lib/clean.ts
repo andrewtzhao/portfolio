@@ -1,6 +1,6 @@
 import { sectionOrder } from "./projects";
 import { cleanLook, cleanStyle } from "./style";
-import type { Project, Section, Site, SiteImage, SiteLink, SiteModel } from "./types";
+import type { OwnFont, Project, Section, Site, SiteImage, SiteLink, SiteModel, Snippet } from "./types";
 
 export const MAX_BODY = 60000;
 export const MAX_CODE = 50000;
@@ -14,6 +14,9 @@ const text = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(
 // A file saved by this app, either on this computer or in Vercel Blob.
 const UPLOAD =
   /^(\/uploads\/[\w.-]+|https:\/\/[\w-]+\.public\.blob\.vercel-storage\.com\/[\w./-]+)$/;
+
+/** Whether a file is one this app saved. */
+export const isUpload = (src: string) => UPLOAD.test(src);
 
 /** Accepts "github.com/me", "me@mail.com", a full link or an uploaded file. Anything unsafe becomes "". */
 export function cleanUrl(value: unknown): string {
@@ -40,7 +43,8 @@ function cleanImage(value: unknown): SiteImage | null {
   const height = Math.round(Number(v.height));
   if (!UPLOAD.test(src) || !(width > 0) || !(height > 0)) return null;
   const size = v.size === "wide" || v.size === "half" ? { size: v.size as "wide" | "half" } : {};
-  return { src, width, height, caption: text(v.caption), ...size };
+  const video = cleanUrl(v.video);
+  return { src, width, height, caption: text(v.caption, 1000), ...size, ...(video && { video }) };
 }
 
 function cleanModel(value: unknown): SiteModel | null {
@@ -51,13 +55,54 @@ function cleanModel(value: unknown): SiteModel | null {
 
 const strings = (v: unknown) => (Array.isArray(v) ? v.slice(0, 1000).map((x) => text(x)).filter(Boolean) : []);
 
+const cleanImages = (value: unknown) => list(value).map(cleanImage).filter((image) => image !== null);
+
+const one = <T extends string>(value: unknown, options: readonly T[]): T => (options.includes(value as T) ? (value as T) : options[0]);
+
+const KINDS = ["list", "skills", "text", "numbers", "quotes", "photos"] as const;
+
+function cleanCode(value: unknown): Snippet[] {
+  // There used to be one box for each language.
+  const old = dict(value);
+  const all = Array.isArray(value)
+    ? list(value)
+    : [
+        { name: "My script", kind: "js", on: true, code: old.js },
+        { name: "My styles", kind: "css", on: true, code: old.css },
+      ].filter((s) => s.code);
+  return all.slice(0, 60).map((v: Dict) => ({
+    id: text(v.id) || crypto.randomUUID(),
+    name: text(v.name, 80) || "Untitled",
+    kind: one(v.kind, ["js", "css", "html"]),
+    where: one(v.where, ["all", "home", "projects", "resume"]),
+    on: v.on !== false,
+    code: typeof v.code === "string" ? v.code.slice(0, MAX_CODE) : "",
+  }));
+}
+
+const cleanFonts = (value: unknown): OwnFont[] =>
+  list(value)
+    .map((f) => ({
+      id: text(f.id, 40).replace(/[^\w-]/g, "") || crypto.randomUUID(),
+      name: text(f.name, 80).replace(/["\\<>]/g, "") || "My font",
+      files: list(f.files)
+        .map((x) => ({
+          src: text(x.src, 1000),
+          weight: /^[1-9]\d{2}( [1-9]\d{2})?$/.test(text(x.weight)) ? text(x.weight) : "400",
+          italic: x.italic === true,
+        }))
+        .filter((x) => UPLOAD.test(x.src)),
+    }))
+    .filter((f) => f.files.length);
+
 const cleanSections = (value: unknown): Section[] =>
   list(value)
     .map((s) => ({
       id: text(s.id) || crypto.randomUUID(),
-      kind: (s.kind === "skills" || s.kind === "text" ? s.kind : "list") as Section["kind"],
+      kind: one(s.kind, KINDS),
       title: text(s.title),
       text: text(s.text, MAX_BODY),
+      images: cleanImages(s.images),
       items: list(s.items)
         .map((i) => ({
           id: text(i.id) || crypto.randomUUID(),
@@ -69,7 +114,7 @@ const cleanSections = (value: unknown): Section[] =>
         .filter((i) => i.title || i.detail),
       hidden: s.hidden === true,
     }))
-    .filter((s) => s.title || s.text || s.items.length);
+    .filter((s) => s.title || s.text || s.items.length || s.images.length);
 
 const cleanLinks = (value: unknown): SiteLink[] =>
   list(value)
@@ -83,7 +128,6 @@ export function cleanSite(value: unknown): Site {
   // The order used to be a style setting.
   const order = Array.isArray(v.order) ? strings(v.order) : dict(v.style).order === "experience" ? ["experience"] : [];
   const resume = dict(v.resume);
-  const code = dict(v.code);
   return {
     name: text(v.name) || "Your Name",
     intro: text(v.intro, 3000),
@@ -106,9 +150,7 @@ export function cleanSite(value: unknown): Site {
         tools: text(p.tools, 500),
         body: text(p.body, MAX_BODY),
         links: cleanLinks(p.links),
-        images: list(p.images)
-          .map(cleanImage)
-          .filter((image) => image !== null),
+        images: cleanImages(p.images),
         model: cleanModel(p.model),
         size: (p.size === "wide" || p.size === "half" ? p.size : "") as Project["size"],
         look: cleanLook(p.look),
@@ -131,6 +173,7 @@ export function cleanSite(value: unknown): Site {
     sections,
     order: sectionOrder({ order, sections }),
     resume: { summary: text(resume.summary, 3000), hidden: strings(resume.hidden) },
-    code: { css: text(code.css, MAX_CODE), js: text(code.js, MAX_CODE) },
+    code: cleanCode(v.code),
+    fonts: cleanFonts(v.fonts),
   };
 }

@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdmin, signIn, signOut } from "@/lib/auth";
 import { cleanSite, cleanUrl } from "@/lib/clean";
+import { playerUrl } from "@/lib/embed";
 import { fetchLogo } from "@/lib/logo";
-import { canSave, listVersions, readVersion, writeUpload, writeSite, type Version } from "@/lib/store";
+import { canSave, readVersions, writeSite, writeUpload, type OldSite } from "@/lib/store";
 import type { Site } from "@/lib/types";
 
 type Failed = { ok: false; error: string };
@@ -38,28 +39,17 @@ export async function saveSite(input: Site): Promise<{ ok: true; site: Site } | 
 }
 
 /** The earlier saves, newest first. */
-export async function getVersions(): Promise<{ ok: true; versions: Version[] } | Failed> {
+export async function getVersions(): Promise<{ ok: true; versions: OldSite[] } | Failed> {
   if (!(await isAdmin())) return { ok: false, error: SIGNED_OUT };
   try {
-    return { ok: true, versions: await listVersions() };
+    return { ok: true, versions: await readVersions() };
   } catch (error) {
     console.error(error);
     return { ok: false, error: "Could not load the earlier versions." };
   }
 }
 
-export async function getVersion(id: string): Promise<{ ok: true; site: Site } | Failed> {
-  if (!(await isAdmin())) return { ok: false, error: SIGNED_OUT };
-  try {
-    const site = await readVersion(String(id));
-    return site ? { ok: true, site } : { ok: false, error: "That version is gone." };
-  } catch (error) {
-    console.error(error);
-    return { ok: false, error: "Could not open that version." };
-  }
-}
-
-/** Expects a "file" field holding a JPEG, PNG, WebP, PDF or GLB, up to 4 MB. */
+/** Expects a "file" field holding a picture, a font, a PDF or a GLB, up to 4 MB. */
 export async function uploadFile(form: FormData): Promise<{ ok: true; src: string } | Failed> {
   if (!(await isAdmin())) return { ok: false, error: SIGNED_OUT };
   if (!canSave()) return { ok: false, error: NO_STORAGE };
@@ -68,12 +58,40 @@ export async function uploadFile(form: FormData): Promise<{ ok: true; src: strin
   try {
     const data = Buffer.from(await file.arrayBuffer());
     const type = fileType(data);
-    if (!type) return { ok: false, error: "Use a photo, a PDF or a 3D model." };
+    if (!type) return { ok: false, error: "This kind of file can't be used here." };
     return { ok: true, src: await writeUpload(data, type.ext, type.mime) };
   } catch (error) {
     console.error(error);
     return { ok: false, error: "Could not upload the file. Try again." };
   }
+}
+
+/** The picture that belongs to a YouTube or Vimeo video, saved as a copy. */
+export async function videoPicture(link: string): Promise<{ ok: true; src: string; url: string } | Failed> {
+  if (!(await isAdmin())) return { ok: false, error: SIGNED_OUT };
+  if (!canSave()) return { ok: false, error: NO_STORAGE };
+  const url = cleanUrl(link);
+  const player = playerUrl(url);
+  if (!player) return { ok: false, error: "Use a link to a YouTube or Vimeo video." };
+  const id = player.split("/").pop();
+  try {
+    let pictures: string[];
+    if (player.includes("youtube")) pictures = ["maxresdefault", "hqdefault"].map((size) => `https://i.ytimg.com/vi/${id}/${size}.jpg`);
+    else {
+      const res = await fetch(`https://vimeo.com/api/oembed.json?width=1280&url=${encodeURIComponent(`https://vimeo.com/${id}`)}`);
+      const { thumbnail_url: found } = res.ok ? await res.json() : {};
+      pictures = /^https:\/\/i\.vimeocdn\.com\//.test(found) ? [found] : [];
+    }
+    for (const picture of pictures) {
+      const res = await fetch(picture);
+      const data = res.ok && Buffer.from(await res.arrayBuffer());
+      const type = data && fileType(data);
+      if (data && type && type.mime.startsWith("image/")) return { ok: true, url, src: await writeUpload(data, type.ext, type.mime) };
+    }
+  } catch (error) {
+    console.error(error);
+  }
+  return { ok: false, error: "That video could not be found. Check that it isn't private." };
 }
 
 /** Looks for a logo on a company's own website and saves a copy. */
@@ -100,7 +118,12 @@ function fileType(data: Buffer) {
   if (data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP")
     return { ext: "webp", mime: "image/webp" };
   if (data.length > 200 && data.subarray(0, 4).toString("hex") === "00000100") return { ext: "ico", mime: "image/x-icon" };
-  if (data.toString("latin1", 0, 4) === "glTF") return { ext: "glb", mime: "model/gltf-binary" };
+  const start = data.toString("latin1", 0, 4);
+  if (start === "wOF2") return { ext: "woff2", mime: "font/woff2" };
+  if (start === "wOFF") return { ext: "woff", mime: "font/woff" };
+  if (start === "OTTO") return { ext: "otf", mime: "font/otf" };
+  if (start === "true" || data.subarray(0, 4).toString("hex") === "00010000") return { ext: "ttf", mime: "font/ttf" };
+  if (start === "glTF") return { ext: "glb", mime: "model/gltf-binary" };
   if (data.toString("latin1", 0, 5) === "%PDF-") return { ext: "pdf", mime: "application/pdf" };
   return null;
 }

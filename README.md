@@ -31,15 +31,14 @@ Local edits are saved to `content/site.json` and `public/uploads`.
 
 The editor looks like the site. Click any text, photo, link or logo to change it, then press Save.
 
-- **The dot by Save** is green when everything is live. When it is amber, click it to see what changed, undo one change, or open an earlier version.
-- **Style** (the sliders icon) has colors, fonts, exact sizes, layouts and more. Open a project first to give that project its own look.
-- **In progress or completed:** the check mark on a project switches it. Once one is in progress, the home page shows two groups. **Style > Projects** can show a label instead.
-- **3D models:** open a project and add an STL or GLB file. Visitors can turn it, see its size, and take it apart if it has separate parts.
-- **Sections:** add education, skills, awards or your own at the bottom of the page. The arrows move them, and the eye hides anything from the site.
-- **Writing** can hold headings, lists, quotes, spec tables, videos, code and interactive demos.
+- **Add** puts in a project, a job, a section, or, on a project page, any kind of block: text, lists, photos, video, audio, PDFs, 3D models, before and after sliders, equations, code, buttons or another website. You can also drop files onto the page, or type `/` in the writing.
+- **Text:** select it for bold, italic, underline, highlight, color, links and code. Cmd+B, Cmd+I, Cmd+U and Cmd+K work too.
+- **Customize** has colors, fonts, sizes and layouts. Click a part of the page to see only its settings, or search for one. Open a project first to give that project its own look. You can upload your own fonts here.
+- **Preview** shows the page as visitors see it, on a computer, tablet or phone, in light or dark.
+- **The dot by Save** is green when everything is live and amber when you have changes. Click it for your versions: see before and after on the real page, undo one change, or bring back an older version.
 - **Resume:** `/resume` is made from the same content, in a LaTeX style. The Resume tab picks what goes on it.
-- **Code:** the Code tab adds your own CSS and JavaScript to every public page.
-- **Logos:** click the square next to a job. Add the company's website and it can find the logo, or upload one.
+- **Code** has ready-made scrolling animations and effects with sliders, and room for your own JavaScript, CSS and HTML. **Copy for AI** copies the page and your script, so an AI can write code that fits. **Add code > Paste from an AI** takes its answer.
+- **The menu (three dots)** finds anything (Cmd+K), and downloads or opens a copy of the whole site.
 
 On the live site, go to `yourdomain.com/admin`, sign in, edit, and press Save. The site updates without a redeploy.
 
@@ -50,6 +49,7 @@ On the live site, go to `yourdomain.com/admin`, sign in, edit, and press Save. T
 - Everything you save is public, including older versions, hidden entries and photos you removed.
 - A project's address comes from its title, so renaming a project changes its link.
 - Everything in there now is sample text and sample drawings. Replace it before you share the site.
-- Style settings are listed in `lib/style.ts`, and `app/site.module.css` turns them into the design. To add a font, follow the note at the top of `lib/style.ts`.
+- Style settings are listed in `lib/style.ts`, and `app/site.module.css` turns them into the design.
 - Only add fonts whose license allows web use. Trial fonts usually do not.
+- Uploads can be up to 200 MB each. Put long videos on YouTube or Vimeo and paste the link.
 - Interactive demos run in a sandboxed frame. Code from the Code tab runs in the page itself, so only paste code you trust.

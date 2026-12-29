@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { del, list, put, type ListBlobResultBlob } from "@vercel/blob";
 import { cleanSite } from "./clean";
@@ -12,11 +12,13 @@ import type { Site } from "./types";
 // overwritten blob can stay stale in the CDN for up to a minute. It also
 // means the last few versions are kept as backups.
 const LOCAL_FILE = path.join(process.cwd(), "content", "site.json");
+const LOCAL_HISTORY = path.join(process.cwd(), "content", "history");
 const PREFIX = "content/site-";
 const KEEP = 20;
 
 const hasBlob = () => Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
 
+export const usesBlob = hasBlob;
 export const canSave = () => hasBlob() || !process.env.VERCEL;
 
 /** All saved versions, newest first. The timestamp in the name has a fixed length, so it sorts. */
@@ -40,23 +42,39 @@ export async function readSite(): Promise<Site> {
 
 export type Version = { id: string; time: number };
 
-/** Earlier saves, newest first. Only the live site keeps them. */
-export async function listVersions(): Promise<Version[]> {
-  if (!hasBlob()) return [];
-  return (await versions()).map((b) => ({ id: b.pathname, time: b.uploadedAt.getTime() }));
-}
+export type OldSite = Version & { site: Site };
 
-export async function readVersion(id: string): Promise<Site | null> {
-  const found = hasBlob() && (await versions()).find((b) => b.pathname === id);
-  if (!found) return null;
-  const res = await fetch(found.url);
-  if (!res.ok) throw new Error(`Could not read an earlier save (${res.status})`);
-  return cleanSite(await res.json());
+const localVersions = async () => (await readdir(LOCAL_HISTORY).catch(() => [])).filter((f) => /^\d+\.json$/.test(f)).sort().reverse();
+
+/** Every save that is still kept, newest first. */
+export async function readVersions(): Promise<OldSite[]> {
+  if (!hasBlob()) {
+    const files = await localVersions();
+    return Promise.all(
+      files.map(async (f) => ({ id: f, time: parseInt(f), site: cleanSite(JSON.parse(await readFile(path.join(LOCAL_HISTORY, f), "utf8"))) })),
+    );
+  }
+  const all = await Promise.all(
+    (await versions()).map(async (b) => {
+      const res = await fetch(b.url, { cache: "force-cache" }); // a save never changes
+      return res.ok ? { id: b.pathname, time: b.uploadedAt.getTime(), site: cleanSite(await res.json()) } : null;
+    }),
+  );
+  return all.filter((v) => v !== null);
 }
 
 export async function writeSite(site: Site): Promise<void> {
   const json = JSON.stringify(site, null, 2) + "\n";
-  if (!hasBlob()) return writeFile(LOCAL_FILE, json);
+  if (!hasBlob()) {
+    await mkdir(LOCAL_HISTORY, { recursive: true });
+    const before = await localVersions();
+    // The first save also keeps what was there before it.
+    if (!before.length) await copyFile(LOCAL_FILE, path.join(LOCAL_HISTORY, `${Math.floor((await stat(LOCAL_FILE)).mtimeMs)}.json`));
+    await writeFile(LOCAL_FILE, json);
+    await writeFile(path.join(LOCAL_HISTORY, `${Date.now()}.json`), json);
+    await Promise.all(before.slice(KEEP - 1).map((f) => rm(path.join(LOCAL_HISTORY, f))));
+    return;
+  }
 
   await put(`${PREFIX}${Date.now()}.json`, json, {
     access: "public",

@@ -4,28 +4,40 @@ import type { ReactNode } from "react";
 import site from "@/app/site.module.css";
 import type { Section, SectionItem } from "@/lib/types";
 import styles from "./admin.module.css";
+import { MenuButton, type MenuItem } from "./menu";
 import { MoveTools, type ItemProps } from "./move-tools";
-import { cx, DoneButton, Edit, Field, IconButton, moveTo, useReorder, useUi, type IconName } from "./ui";
+import { EditPhotos } from "./photos";
+import { RichEdit } from "./rich-edit";
+import { cx, Edit, Field, IconButton, moveTo, Icon, useReorder, useUi, type IconName } from "./ui";
 import { EditWriteup } from "./write";
 
-export const PRESETS: { name: string; kind: Section["kind"]; icon: IconName }[] = [
+export type Preset = { name: string; kind: Section["kind"]; icon: IconName; title?: string; words?: string };
+export const PRESETS: Preset[] = [
   { name: "Education", kind: "list", icon: "school" },
   { name: "Skills", kind: "skills", icon: "skills" },
   { name: "Awards", kind: "list", icon: "award" },
-  { name: "Write anything", kind: "text", icon: "paragraph" },
+  { name: "Certifications", kind: "list", icon: "check" },
+  { name: "Publications", kind: "list", icon: "book", words: "papers research" },
+  { name: "Volunteering", kind: "list", icon: "people" },
+  { name: "Languages", kind: "skills", icon: "audio" },
+  { name: "Numbers", kind: "numbers", icon: "numbers", title: "", words: "stats figures" },
+  { name: "Quotes", kind: "quotes", icon: "quote", title: "", words: "testimonials recommendations" },
+  { name: "Photos and videos", kind: "photos", icon: "photo", title: "", words: "gallery" },
+  { name: "Write anything", kind: "text", icon: "paragraph", title: "", words: "blank custom text media code demo" },
 ];
 
-/** A section's title, with the buttons for the whole section beside it. */
+/** A section's title, with its options beside it. */
 export function SectionHead(props: {
   id: string;
   title: string;
   placeholder: string;
-  hidden?: boolean;
   first: boolean;
   last: boolean;
   onTitle: (title: string) => void;
   onMove: (step: 1 | -1) => void;
-  children: ReactNode;
+  /** More options, such as delete. */
+  items?: MenuItem[];
+  children?: ReactNode;
 }) {
   const name = props.title || "this section";
   return (
@@ -34,9 +46,17 @@ export function SectionHead(props: {
         <Edit id={`${props.id}-title`} label="Section title" placeholder={props.placeholder} value={props.title} onChange={props.onTitle} />
       </h2>
       <div className={styles.sectionTools}>
-        <IconButton id={`${props.id}-up`} icon="up" label={`Move ${name} up`} disabled={props.first} onClick={() => props.onMove(-1)} />
-        <IconButton id={`${props.id}-down`} icon="down" label={`Move ${name} down`} disabled={props.last} onClick={() => props.onMove(1)} />
         {props.children}
+        <MenuButton
+          id={`${props.id}-menu`}
+          label={`Options for ${name}`}
+          icon="more"
+          items={() => [
+            { name: "Move section up", icon: "up", disabled: props.first, run: () => props.onMove(-1) },
+            { name: "Move section down", icon: "down", disabled: props.last, run: () => props.onMove(1) },
+            ...(props.items ?? []),
+          ]}
+        />
       </div>
     </div>
   );
@@ -70,8 +90,13 @@ export function EditSection({
       />
     );
 
+  if (s.kind === "photos")
+    return <EditPhotos id={`${s.id}-photos`} cover={false} images={s.images} onChange={(change) => onChange((now) => ({ ...now, images: change(now.images) }))} />;
+
+  const list = { skills: site.skills, numbers: site.numbers, quotes: site.quotes, list: site.items }[s.kind];
+  const one = { skills: "Add a group", numbers: "Add a number", quotes: "Add a quote", list: "Add an entry" }[s.kind];
   return (
-    <div className={s.kind === "skills" ? site.skills : site.items}>
+    <div className={list}>
       {s.items.map((item, i) => (
         <Row
           key={item.id}
@@ -82,7 +107,12 @@ export function EditSection({
           last={i === s.items.length - 1}
           onMove={(step) => {
             items((all) => moveTo(all, (x) => x.id, item.id, s.items[i + step].id));
-            focus(`${item.id}-${step === 1 ? "later" : "earlier"}`, `${item.id}-${step === 1 ? "earlier" : "later"}`);
+            focus(`${item.id}-menu`);
+          }}
+          onCopy={() => {
+            const id = newId();
+            items((all) => all.flatMap((x) => (x.id === item.id ? [x, { ...x, id }] : [x])));
+            focus(`${id}-title`);
           }}
           onRemove={() => {
             items((all) => all.filter((x) => x.id !== item.id));
@@ -96,14 +126,14 @@ export function EditSection({
         type="button"
         id={`${s.id}-add`}
         className={styles.addRow}
-        aria-label={s.kind === "skills" ? "Add a group of skills" : "Add an entry"}
         onClick={() => {
           const id = newId();
           items((all) => [...all, { id, title: "", detail: "", date: "", url: "" }]);
           focus(`${id}-title`);
         }}
       >
-        +
+        <Icon name="plus" />
+        {one}
       </button>
     </div>
   );
@@ -119,26 +149,40 @@ function Row({
   const { panel, setPanel, focus } = useUi();
   const name = item.title || "this entry";
   const id = `item-${item.id}`;
-  const edit = (key: "title" | "detail" | "date", label: string, placeholder: string, multiline?: boolean) => (
-    <Edit
-      id={`${item.id}-${key}`}
-      label={label}
-      placeholder={placeholder}
-      multiline={multiline}
-      max={multiline ? 2000 : 200}
-      value={item[key]}
-      onChange={(value) => onChange({ [key]: value })}
-    />
-  );
+  const edit = (key: "title" | "detail" | "date", label: string, placeholder: string, rich?: boolean) => {
+    const field = { id: `${item.id}-${key}`, label, placeholder, value: item[key], onChange: (value: string) => onChange({ [key]: value }) };
+    return rich ? <RichEdit {...field} max={2000} /> : <Edit {...field} />;
+  };
   const move = <MoveTools id={item.id} name={name} vertical {...tools} />;
 
   if (kind === "skills")
     return (
       <div data-item {...itemProps} className={cx(styles.item, styles.skillRow)}>
-        <dt>{edit("title", "Group", "Software")}</dt>
-        <dd>{edit("detail", `Skills in ${name}`, "SolidWorks, Python, MATLAB", true)}</dd>
+        <dt>{edit("title", "Group", "Group")}</dt>
+        <dd>{edit("detail", `Skills in ${name}`, "One, two, three", true)}</dd>
         <div className={styles.jobTools}>{move}</div>
       </div>
+    );
+
+  if (kind === "numbers")
+    return (
+      <div data-item {...itemProps} className={styles.item}>
+        <dt>{edit("detail", `What ${name} counts`, "What it counts", true)}</dt>
+        <dd>{edit("title", "Number", "120+")}</dd>
+        <div className={cx(styles.jobTools, styles.corner)}>{move}</div>
+      </div>
+    );
+
+  if (kind === "quotes")
+    return (
+      <figure data-item {...itemProps} className={styles.item}>
+        <blockquote>{edit("detail", "Quote", "What they said", true)}</blockquote>
+        <figcaption>
+          {edit("title", "Who said it", "Name")}
+          <span>{edit("date", "Who they are", "Role")}</span>
+        </figcaption>
+        <div className={cx(styles.jobTools, styles.corner)}>{move}</div>
+      </figure>
     );
 
   return (
@@ -160,7 +204,7 @@ function Row({
           >
             <Field id={`${item.id}-url`} label="Link" placeholder="website.com" url value={item.url} onChange={(url) => onChange({ url })} />
             <div className={styles.panelActions}>
-              <DoneButton disabled={false} />
+              <button className={styles.primary}>Done</button>
             </div>
           </form>
         )}

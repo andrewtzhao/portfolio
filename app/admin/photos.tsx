@@ -1,126 +1,95 @@
 "use client";
 
+import { useState } from "react";
 import { photoClass } from "@/app/parts";
+import { Video } from "@/app/video";
 import site from "@/app/site.module.css";
 import type { SiteImage } from "@/lib/types";
 import styles from "./admin.module.css";
-import { cx, Edit, FileButton, Icon, IconButton, moveTo, uploadPhoto, useFileDrop, useReorder, useUi, useUploads } from "./ui";
+import { MenuButton } from "./menu";
+import { RichEdit } from "./rich-edit";
+import { cx, FileButton, Icon, IconButton, moveTo, useFileDrop, useReorder, useUploads } from "./ui";
+import { ACCEPT, linkVideo, uploadMedia } from "./upload";
 
 const src = (image: SiteImage) => image.src;
 
+/** Photos and videos, in the same rows visitors see. */
 export function EditPhotos({
   id,
   images,
+  cover = true,
   onChange,
 }: {
   id: string;
   images: SiteImage[];
+  /** Whether the first one is the picture on the home page. */
+  cover?: boolean;
   onChange: (change: (now: SiteImage[]) => SiteImage[]) => void;
 }) {
-  const { focus } = useUi();
   const { busy, error, run } = useUploads();
+  const [percent, setPercent] = useState(0);
+  const [link, setLink] = useState<string | null>(null);
 
   const add = (files: File[]) => {
     if (busy) return;
     run(files, async (file) => {
-      const photo = await uploadPhoto(file);
-      if (!photo.ok) return photo.error;
-      onChange((now) => [...now, { src: photo.src, width: photo.width, height: photo.height, caption: "" }]);
+      setPercent(0);
+      const sent = await uploadMedia(file, setPercent);
+      if (!sent.ok) return sent.error;
+      onChange((now) => [...now, sent.image]);
       return "";
     });
   };
-
   const { over, dropProps } = useFileDrop(add);
   const { itemProps, handleProps } = useReorder((from, to) => onChange((now) => moveTo(now, src, from, to)));
-  const move = (from: number, to: number) => onChange((now) => moveTo(now, src, images[from].src, images[to].src));
 
   return (
-    <div {...dropProps} className={cx(styles.dropArea, over && styles.dropOver)}>
+    <div {...dropProps} data-area="gallery" className={cx(styles.dropArea, over && styles.dropOver)}>
       {images.length > 0 && (
         <div className={site.photos}>
           {images.map((image, i) => {
             const key = `${id}-${image.src}`;
-            const n = i + 1;
+            const patch = (change: Partial<SiteImage>) => onChange((now) => now.map((x) => (x.src === image.src ? { ...x, ...change } : x)));
+            const to = (other: number) => onChange((now) => moveTo(now, src, image.src, images[other].src));
+            const size = (name: string, value: SiteImage["size"]) => ({
+              name,
+              group: "Width",
+              icon: "size" as const,
+              checked: image.size === value,
+              run: () => patch({ size: value }),
+            });
             return (
-              <figure
-                key={image.src}
-                data-item
-                {...itemProps(image.src)}
-                className={cx(photoClass(image), styles.item)}
-              >
+              <figure key={image.src} data-item {...itemProps(image.src)} className={cx(photoClass(image), styles.item)}>
                 <div className={styles.photoFrame}>
-                  <img src={image.src} width={image.width} height={image.height} alt="" />
-                  {i === 0 && (
-                    <span className={styles.badge} role="img" aria-label="Cover photo" title="Cover photo">
-                      <Icon name="star" />
-                    </span>
+                  {image.video ? (
+                    <Video src={image.video} poster={image.src} title={image.caption} />
+                  ) : (
+                    <img src={image.src} width={image.width} height={image.height} alt="" />
                   )}
+                  {cover && i === 0 && <span className={styles.badge}>Cover</span>}
                   <div className={styles.tools}>
                     {images.length > 1 && (
-                      <>
-                        <span className={styles.grip} title="Drag to reorder" {...handleProps(image.src)}>
-                          <Icon name="grip" />
-                        </span>
-                        <IconButton
-                          id={`${key}-earlier`}
-                          icon="back"
-                          label={`Move photo ${n} earlier`}
-                          disabled={i === 0}
-                          onClick={() => {
-                            move(i, i - 1);
-                            focus(`${key}-earlier`, `${key}-later`);
-                          }}
-                        />
-                        <IconButton
-                          id={`${key}-later`}
-                          icon="forward"
-                          label={`Move photo ${n} later`}
-                          disabled={i === images.length - 1}
-                          onClick={() => {
-                            move(i, i + 1);
-                            focus(`${key}-later`, `${key}-earlier`);
-                          }}
-                        />
-                      </>
+                      <span className={styles.grip} title="Drag to move" {...handleProps(image.src)}>
+                        <Icon name="grip" />
+                      </span>
                     )}
-                    <IconButton
-                      icon="size"
-                      label={`Photo width: ${image.size === "wide" ? "full" : (image.size ?? "automatic")}`}
-                      onClick={() => {
-                        const size = image.size === "wide" ? ("half" as const) : image.size ? undefined : ("wide" as const);
-                        onChange((now) => now.map((x) => (x.src === image.src ? { ...x, size } : x)));
-                      }}
-                    />
-                    {i > 0 && (
-                      <IconButton
-                        icon="star"
-                        label={`Make photo ${n} the cover`}
-                        onClick={() => {
-                          move(i, 0);
-                          focus(`${key}-later`);
-                        }}
-                      />
-                    )}
-                    <IconButton
-                      icon="trash"
-                      label={`Remove photo ${n}`}
-                      onClick={() => {
-                        onChange((now) => now.filter((x) => x.src !== image.src));
-                        focus(`${id}-add`);
-                      }}
+                    <MenuButton
+                      label={`Options for ${image.video ? "video" : "photo"} ${i + 1}`}
+                      icon="more"
+                      items={() => [
+                        ...(cover && i > 0 ? [{ name: "Make it the cover", icon: "star" as const, run: () => to(0) }] : []),
+                        ...(i > 0 ? [{ name: "Move earlier", icon: "back" as const, run: () => to(i - 1) }] : []),
+                        ...(i < images.length - 1 ? [{ name: "Move later", icon: "forward" as const, run: () => to(i + 1) }] : []),
+                        size("Automatic", undefined),
+                        size("Full width", "wide"),
+                        size("Half width", "half"),
+                        { name: "Remove", icon: "trash", group: "This", danger: true, run: () => onChange((now) => now.filter((x) => x.src !== image.src)) },
+                      ]}
                     />
                   </div>
                 </div>
                 <figcaption>
-                  <Edit
-                    id={`${key}-caption`}
-                    label={`Photo ${n} caption`}
-                    placeholder="Add a caption"
-                    value={image.caption}
-                    onChange={(caption) =>
-                      onChange((now) => now.map((x) => (x.src === image.src ? { ...x, caption } : x)))
-                    }
-                  />
+                  <RichEdit id={`${key}-caption`} label={`Caption ${i + 1}`} placeholder="Add a caption" max={1000} value={image.caption} onChange={(caption) => patch({ caption })} />
                 </figcaption>
               </figure>
             );
@@ -130,18 +99,38 @@ export function EditPhotos({
       <p className={styles.error} role="alert">
         {error}
       </p>
-      <FileButton
-        id={`${id}-add`}
-        label="Add photos. You can also drop them here."
-        className={styles.addTile}
-        accept="image/*"
-        multiple
-        disabled={busy}
-        onPick={add}
-      >
-        <Icon name={busy ? "wait" : "photo"} />
-        {!busy && <Icon name="plus" />}
-      </FileButton>
+      <div className={styles.addMedia}>
+        <FileButton id={`${id}-add`} className={styles.addTile} accept={`${ACCEPT.photo},${ACCEPT.video}`} multiple disabled={busy} onPick={add}>
+          <Icon name={busy ? "wait" : "photo"} />
+          {busy ? (percent ? `Uploading ${percent}%` : "Uploading") : "Add photos or videos"}
+        </FileButton>
+        {link === null ? (
+          <button type="button" className={styles.addTile} disabled={busy} onClick={() => setLink("")}>
+            <Icon name="video" />
+            YouTube or Vimeo
+          </button>
+        ) : (
+          <form
+            className={styles.linkForm}
+            onSubmit={(e) => {
+              e.preventDefault();
+              run([link], async (url) => {
+                const found = await linkVideo(url);
+                if (!found.ok) return found.error;
+                onChange((now) => [...now, found.image]);
+                setLink(null);
+                return "";
+              });
+            }}
+          >
+            <input autoFocus value={link} placeholder="Paste the video's link" aria-label="Video link" inputMode="url" onChange={(e) => setLink(e.target.value)} />
+            <button className={styles.iconButton} aria-label="Add this video" disabled={busy || !link.trim()}>
+              <Icon name={busy ? "wait" : "check"} />
+            </button>
+            <IconButton icon="close" label="Cancel" disabled={busy} onClick={() => setLink(null)} />
+          </form>
+        )}
+      </div>
     </div>
   );
 }

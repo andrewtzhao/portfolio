@@ -3,9 +3,9 @@
 import { LinkIcon } from "@/app/parts";
 import site from "@/app/site.module.css";
 import type { SiteLink } from "@/lib/types";
-import { uploadFile } from "./actions";
 import styles from "./admin.module.css";
-import { cx, DoneButton, Field, FileButton, Icon, IconButton, useUi, useUploads } from "./ui";
+import { cx, Field, FileButton, Icon, IconButton, useUi, useUploads } from "./ui";
+import { sendFile } from "./upload";
 
 /** Links look like they do on the site. Clicking one opens its settings below. */
 export function EditLinks({
@@ -43,10 +43,7 @@ export function EditLinks({
 
   const uploadPdf = (file: File) =>
     run([file], async () => {
-      if (file.size > 4_000_000) return "This is over 4 MB. Make it smaller, or paste a link instead.";
-      const form = new FormData();
-      form.set("file", file);
-      const result = await uploadFile(form);
+      const result = await sendFile(file, "pdf");
       if (!result.ok) return result.error;
       const name = file.name.replace(/\.pdf$/i, "").slice(0, 200);
       onChange((now) =>
@@ -57,7 +54,7 @@ export function EditLinks({
 
   return (
     <>
-      <ul className={site.links}>
+      <ul className={site.links} data-area="links">
         {links.map((l, i) => (
           <li key={i}>
             <button
@@ -126,15 +123,15 @@ export function EditLinks({
             {error}
           </p>
           <div className={styles.panelActions}>
-            <DoneButton disabled={busy} />
+            <button className={styles.primary} disabled={busy}>Done</button>
             <FileButton
-              label="Upload a PDF instead"
-              className={styles.iconButton}
+              className={styles.button}
               accept="application/pdf"
               disabled={busy}
               onPick={([file]) => uploadPdf(file)}
             >
               <Icon name={busy ? "wait" : "file"} />
+              Use a PDF
             </FileButton>
             <span className={styles.push} />
             <IconButton icon="back" label="Move link left" disabled={busy || open === 0} onClick={() => move(-1)} />

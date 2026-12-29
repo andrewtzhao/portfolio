@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { isAdmin, passwordMissing } from "@/lib/auth";
-import { readSite } from "@/lib/store";
+import { readSite, usesBlob } from "@/lib/store";
 import styles from "./admin.module.css";
 import { Editor } from "./editor";
 import { Login } from "./login";
@@ -26,5 +26,5 @@ export default async function Admin() {
     );
   }
   if (!(await isAdmin())) return <Login />;
-  return <Editor initial={await readSite()} />;
+  return <Editor initial={await readSite()} direct={usesBlob()} />;
 }
