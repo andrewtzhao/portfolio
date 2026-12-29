@@ -10,7 +10,7 @@ import { plainText } from "@/lib/rich";
 import type { Site } from "@/lib/types";
 import styles from "./admin.module.css";
 import { RichEdit } from "./rich-edit";
-import { IconButton } from "./ui";
+import { IconButton, InBar } from "./ui";
 
 type EditSite = (change: (now: Site) => Site) => void;
 
@@ -18,7 +18,7 @@ type EditSite = (change: (now: Site) => Site) => void;
 
 const PAGE = 10 * 96; // the height of a letter page inside its margins
 
-export function ResumeView({ draft, edit }: { draft: Site; edit: EditSite }) {
+export function ResumeView({ draft, edit, onVisit }: { draft: Site; edit: EditSite; onVisit: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState(0);
   const { hidden } = draft.resume;
@@ -41,12 +41,10 @@ export function ResumeView({ draft, edit }: { draft: Site; edit: EditSite }) {
 
   return (
     <main className={styles.resumeDesk}>
-      <div className={styles.resumeBar}>
-        <span>{pages > 0 && (pages === 1 ? "Fits on 1 page" : `About ${pages} pages`)}</span>
-        <a href="/resume" target="_blank" rel="noopener" className={styles.button}>
-          Open the live resume
-        </a>
-      </div>
+      <InBar>
+        <span className={styles.barNote}>{pages > 0 && (pages === 1 ? "Fits on 1 page" : `About ${pages} pages`)}</span>
+        <IconButton icon="view" label="Open the live resume" onClick={onVisit} />
+      </InBar>
       <div ref={box}>
         <Paper
           site={withoutHidden(draft)}

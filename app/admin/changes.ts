@@ -1,5 +1,5 @@
 import { isCode, MEDIA, parseBlocks, readMedia, readMore, type Block } from "@/lib/blocks";
-import { sectionOrder } from "@/lib/projects";
+import { homeTiles, sectionOrder } from "@/lib/projects";
 import { RANGES, type RangeKey, type Style } from "@/lib/style";
 import type { Experience, Project, Section, SectionItem, Site, SiteLink } from "@/lib/types";
 import { plainText } from "@/lib/rich";
@@ -56,7 +56,7 @@ function differ(before: string[], after: string[]): [string, string] {
 }
 
 const MEDIA_NAMES: Partial<Record<Block["type"], string>> = {
-  photo: "Photo", video: "Video", audio: "Audio", file: "File", embed: "Website", model: "3D model", button: "Button", compare: "Before and after", code: "Code", math: "Equation", live: "Interactive demo", divider: "Line",
+  photo: "Photo", video: "Video", audio: "Audio", file: "File", embed: "Website", model: "3D model", button: "Button", compare: "Before and after", code: "Code", math: "Equation", live: "Custom HTML", divider: "Line",
 };
 const sayBlock = ({ type, text }: Block) => {
   if (type === "more") return plainText(readMore(text).title);
@@ -177,6 +177,15 @@ export function findChanges(saved: Site, now: Site): Change[] {
   const [a1, b1] = [a.filter((x) => b.includes(x)), b.filter((x) => a.includes(x))];
   if (!same(a1, b1))
     add({ where: "Home page", what: "Order of sections", before: a1.map((x) => title(saved, x)).join(", "), after: b1.map((x) => title(now, x)).join(", "), view: "", undo: (s) => ({ ...s, order: saved.order }) });
+
+  if (now.style.arrange === "bento") {
+    const both = (s: Site, other: Site) => homeTiles(s).filter((t) => homeTiles(other).some((x) => x.id === t.id));
+    const [was, is] = [both(saved, now), both(now, saved)];
+    const moved = !same(was.map((t) => t.id), is.map((t) => t.id));
+    const sized = is.some((t) => !same(t, was.find((x) => x.id === t.id)));
+    if (moved || sized)
+      add({ where: "Home page", what: "Bento layout", before: "", after: [moved && "Moved", sized && "Resized"].filter(Boolean).join(", "), view: "", undo: (s) => ({ ...s, tiles: saved.tiles }) });
+  }
 
   /* Style, resume and code */
   styles(saved.style, now.style, { where: "Style", view: "" }, (s, change) => ({ ...s, style: change(s.style) as Style }));

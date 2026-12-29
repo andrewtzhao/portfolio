@@ -1,8 +1,10 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import {
   createContext,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -44,6 +46,10 @@ const PATHS = {
   grip: "M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01",
   back: "M15 5l-7 7 7 7",
   forward: "M9 5l7 7-7 7",
+  toUp: "M12 19V5M6 11l6-6 6 6",
+  toDown: "M12 5v14M6 13l6 6 6-6",
+  toLeft: "M19 12H5M11 6l-6 6 6 6",
+  toRight: "M5 12h14M13 6l6 6-6 6",
   up: "M5 15l7-7 7 7",
   down: "M5 9l7 7 7-7",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
@@ -165,6 +171,8 @@ export function Edit(props: {
   onChange: (value: string) => void;
   placeholder: string;
   multiline?: boolean;
+  /** Not on the page while it is empty, until you edit what it belongs to. */
+  optional?: boolean;
   max?: number;
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
   onPaste?: (e: React.ClipboardEvent<HTMLTextAreaElement>) => void;
@@ -173,7 +181,7 @@ export function Edit(props: {
   const { value, placeholder, multiline } = props;
   return (
     // The hidden copy in ::after sets the size, so the field grows with its text.
-    <span className={styles.edit} data-copy={value || placeholder}>
+    <span className={styles.edit} data-copy={value || placeholder} data-optional={props.optional && !value ? "" : undefined}>
       <textarea
         id={props.id}
         rows={1}
@@ -364,4 +372,11 @@ export function moveTo<T>(list: T[], key: (item: T) => string, from: string, to:
   const next = [...list];
   next.splice(b, 0, ...next.splice(a, 1));
   return next;
+}
+
+/** Puts a page's own tools in the top bar, so they need no row of their own. */
+export function InBar({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("bar-slot")), []);
+  return slot && createPortal(children, slot);
 }

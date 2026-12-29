@@ -2,9 +2,10 @@
 
 import { ModelViewer } from "@/app/model-viewer";
 import type { Style } from "@/lib/style";
-import type { Project } from "@/lib/types";
+import type { Project, SiteModel } from "@/lib/types";
 import styles from "./admin.module.css";
-import { cx, FileButton, Icon, IconButton, useUploads } from "./ui";
+import { MenuButton } from "./menu";
+import { cx, FileButton, Icon, useUploads } from "./ui";
 import { uploadModel, uploadPhoto } from "./upload";
 
 export function EditModel({
@@ -34,16 +35,15 @@ export function EditModel({
       return "";
     });
 
-  const button = (className: string, label: string) => (
-    <FileButton id={label ? undefined : `${p.id}-model-add`} label={label || undefined} className={className} accept=".stl,.glb" disabled={busy} onPick={pick}>
-      <Icon name={busy ? "wait" : p.model ? "upload" : "cube"} />
-      {!p.model && (busy ? "Uploading" : "Add a 3D model")}
-    </FileButton>
-  );
+  const model = (change: Partial<SiteModel>) => onChange((now) => ({ ...now, model: now.model && { ...now.model, ...change } }));
+  const press = () => document.getElementById(`${p.id}-model-add`)?.click();
 
   return (
-    <div data-area="model">
-      {p.model ? (
+    <div data-area="model" className={cx(!p.model && !busy && !error && styles.gone)}>
+      <FileButton id={`${p.id}-model-add`} className={styles.away} accept=".stl,.glb" disabled={busy} onPick={pick}>
+        Add a 3D model
+      </FileButton>
+      {p.model && (
         <div className={cx(styles.item, styles.modelEdit)}>
           <ModelViewer
             src={p.model.src}
@@ -54,23 +54,24 @@ export function EditModel({
             spin={style.modelSpin === "slow"}
           />
           <div className={styles.tools}>
-            <button
-              type="button"
-              className={styles.unit}
-              aria-label={`Sizes are in ${p.model.unit}`}
-              data-tip="Switch between mm and inches"
-              onClick={() =>
-                onChange((now) => ({ ...now, model: now.model && { ...now.model, unit: now.model.unit === "mm" ? "in" : "mm" } }))
-              }
-            >
-              {p.model.unit}
-            </button>
-            {button(styles.iconButton, "Replace the 3D model")}
-            <IconButton icon="trash" label="Remove the 3D model" onClick={() => onChange((now) => ({ ...now, model: null }))} />
+            <MenuButton
+              label="Options for the 3D model"
+              icon="more"
+              items={() => [
+                { name: "Millimeters", group: "Sizes in", checked: p.model?.unit === "mm", run: () => model({ unit: "mm" }) },
+                { name: "Inches", group: "Sizes in", checked: p.model?.unit === "in", run: () => model({ unit: "in" }) },
+                { name: "Replace", icon: "upload", run: press },
+                { name: "Remove", icon: "trash", danger: true, run: () => onChange((now) => ({ ...now, model: null })) },
+              ]}
+            />
           </div>
         </div>
-      ) : (
-        button(styles.addTile, "")
+      )}
+      {busy && (
+        <div className={styles.uploading} role="status">
+          <Icon name="wait" />
+          Uploading
+        </div>
       )}
       <p className={styles.error} role="alert">
         {error}

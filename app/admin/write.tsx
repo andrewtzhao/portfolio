@@ -10,7 +10,6 @@ import styles from "./admin.module.css";
 import { CodeBox } from "./code-box";
 import { Menu, MenuButton, type MenuItem } from "./menu";
 import { cursorAtStart, cursorToEnd, fromMarkdown, htmlToRich, RichEdit, splitAtCursor } from "./rich-edit";
-import { LIVE_STARTERS } from "./starters";
 import { cx, Edit, FileButton, Icon, moveTo, useReorder, useUi, useUploads, type IconName } from "./ui";
 import { ACCEPT, uploadAny, type FileKind } from "./upload";
 
@@ -36,7 +35,7 @@ const KINDS: Record<BlockType, { name: string; icon: IconName; group: string; hi
   button: { name: "Button", icon: "button", group: "Media", hint: "", words: "link" },
   math: { name: "Equation", icon: "math", group: "Technical", hint: "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}", words: "latex math formula" },
   code: { name: "Code", icon: "code", group: "Technical", hint: "Paste code", words: "snippet" },
-  live: { name: "Interactive demo", icon: "live", group: "Technical", hint: "", words: "html javascript simulation widget" },
+  live: { name: "Custom HTML", icon: "embed", group: "Technical", hint: "", words: "html javascript own code widget" },
 };
 const TURN: BlockType[] = ["text", "heading", "bullet", "step", "quote", "note", "spec"];
 
@@ -49,7 +48,6 @@ export const blockItems = (add: (type: BlockType, text?: string) => void): MenuI
     words: k.words,
     run: () => add(type, type === "divider" ? DIVIDER : ""),
   })),
-  ...LIVE_STARTERS.map((s) => ({ name: s.name, icon: "live" as const, group: "Ready-made demos", words: "interactive simulation", run: () => add("live", s.code) })),
 ];
 
 const isRich = (type: BlockType) => !isCode(type) && !MEDIA.includes(type) && type !== "divider" && type !== "more";
@@ -239,7 +237,6 @@ export function EditWriteup({ id, value, color, main, onChange }: {
             onFocus={() => setActive(row.key)}
           >
             <div className={styles.blockTools}>
-              <MenuButton label="Add below" icon="plus" search="Add something" wide items={() => blockItems((type, text = "") => insert([{ type, text }], row.key))} />
               <span {...handleProps(String(row.key))}>
                 <MenuButton label="Move or change" icon="grip" items={() => rowItems(row, i)} />
               </span>
@@ -264,9 +261,21 @@ export function EditWriteup({ id, value, color, main, onChange }: {
       <p className={styles.error} role="alert">
         {error}
       </p>
-      <div className={styles.writeEnd}>
-        <MenuButton label="Add" text={busy ? "Uploading" : "Add"} icon={busy ? "wait" : "plus"} search="Add something" wide items={() => blockItems((type, text = "") => insert([{ type, text }], rows.at(-1)!.key))} />
-      </div>
+      {busy && (
+        <div className={styles.uploading} role="status">
+          <Icon name="wait" />
+          Uploading
+        </div>
+      )}
+      {/* Clicking under the last block starts a new line. */}
+      <div
+        className={styles.writeEnd}
+        onClick={() => {
+          const last = rows.at(-1)!;
+          if (isRich(last.type) && !last.text) focus(fieldId(last.key));
+          else insert([{ type: "text", text: "" }], last.key);
+        }}
+      />
       {slash && (
         <Menu
           label="Add something"
@@ -300,7 +309,7 @@ function Other({ id, row, color, onText }: { id: string; row: Row; color: string
   if (type === "live")
     return (
       <>
-        <CodeBox id={id} label="Interactive demo" language="html" small value={text} onChange={onText} />
+        <CodeBox id={id} label="Custom HTML" language="html" small value={text} onChange={onText} />
         {text.trim() && <LivePreview html={text} color={color} />}
       </>
     );

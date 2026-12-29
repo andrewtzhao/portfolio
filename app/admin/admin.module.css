@@ -56,7 +56,7 @@
   min-height: 28px;
   padding: 3px 9px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: none;
   color: var(--muted);
   font: inherit;
@@ -118,7 +118,7 @@
   min-width: 28px;
   padding: 3px 9px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: none;
   color: var(--ink);
   font: inherit;
@@ -259,7 +259,7 @@
   background: var(--bg);
   color: var(--ink);
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
-  font: 14px/1.4 "Inter Variable", system-ui, sans-serif;
+  font: 13px/1.4 "Inter Variable", system-ui, sans-serif;
   transform: translate(-50%, -100%);
 }
 
@@ -268,8 +268,8 @@
 }
 
 .format .iconButton {
-  width: 31px;
-  height: 31px;
+  width: 28px;
+  height: 28px;
 }
 
 .format hr {
@@ -289,7 +289,7 @@
 
 .format form input {
   width: min(260px, 60vw);
-  height: 31px;
+  height: 28px;
   padding: 0 9px;
   border: 0;
   outline: 0;
@@ -335,16 +335,16 @@
   position: absolute;
   display: flex;
   flex-direction: column;
-  width: 236px;
+  width: 212px;
   max-width: calc(100vw - 16px);
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: 10px;
   outline: 0;
   background: var(--bg);
   color: var(--ink);
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.18);
-  font: 14px/1.4 "Inter Variable", system-ui, sans-serif;
+  font: 13px/1.4 "Inter Variable", system-ui, sans-serif;
   letter-spacing: -0.006em;
   pointer-events: auto;
 }
@@ -380,14 +380,14 @@
 .menuSearch input {
   flex: 1;
   min-width: 0;
-  height: 42px;
+  height: 36px;
   padding: 0;
   border: 0;
   outline: 0;
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .menuList {
@@ -408,7 +408,7 @@
   grid-column: 1 / -1;
   padding: 9px 9px 4px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -423,12 +423,12 @@
 .menuList button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
-  min-height: 34px;
-  padding: 5px 9px;
+  min-height: 28px;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: none;
   color: inherit;
   font: inherit;
@@ -437,7 +437,7 @@
 }
 
 .menuList button > .icon:first-child {
-  width: 17px;
+  width: 16px;
   color: var(--muted);
 }
 
@@ -448,7 +448,7 @@
 
 .menuList button small {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .menuList button[data-active]:not(:disabled) {
@@ -561,7 +561,7 @@
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  min-height: 30px;
+  min-height: 28px;
   padding: 4px 11px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -588,7 +588,7 @@
 .bar .primary {
   min-height: 28px;
   margin-left: 4px;
-  border-radius: 7px;
+  border-radius: 6px;
 }
 
 .primary {
@@ -643,7 +643,7 @@
 }
 
 /* What an icon does, shown on hover and on keyboard focus. */
-:is(.iconButton, .button, .grip, .adder, .addTile) {
+:is(.iconButton, .button, .grip) {
   position: relative;
 }
 
@@ -658,7 +658,7 @@
   border-radius: 6px;
   background: var(--ink);
   color: var(--bg);
-  font: 500 12.5px/1.4 "Inter Variable", system-ui, sans-serif;
+  font: 500 12px/1.4 "Inter Variable", system-ui, sans-serif;
   letter-spacing: 0;
   text-align: center;
   transform: translateX(-50%);
@@ -670,12 +670,11 @@
 }
 
 /* Near the right edge they open to the left. */
-:is(.bar, .styleHead, .tools, .jobTools, .sectionTools, .projectBar, .choices, .line, .changes, .resumeTool, .panel, .previewTools, .codeHead, .toast) [data-tip]::after {
+:is(.bar, .styleHead, .tools, .jobTools, .sectionTools, .choices, .line, .changes, .resumeTool, .panel, .previewTools, .codeHead, .toast) [data-tip]::after {
   right: 0;
   left: auto;
   transform: none;
 }
-
 
 /* The bar at the bottom has no room below it. */
 .toast [data-tip]::after {
@@ -745,8 +744,8 @@
   overflow: visible !important;
 }
 
-.coverOpen,
-.coverEdit > .addTile {
+/* The menu may reach outside the picture, so the picture rounds its own corners. */
+.coverEdit > .coverOpen {
   overflow: hidden;
   border-radius: inherit;
 }
@@ -759,10 +758,6 @@
   border: 0;
   background: none;
   cursor: pointer;
-}
-
-.coverEdit > .addTile {
-  height: 100%;
 }
 
 /* Things that can be dragged */
@@ -792,19 +787,8 @@
   border-radius: 4px;
 }
 
-.badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  display: grid;
-  padding: 6px;
-  border-radius: 7px;
-  background: var(--bg);
-  color: var(--ink);
-}
-
 /* Hidden from the site, still here to edit */
-.canvas [data-hidden] > :not(.sectionHead, .jobTools, .coverEdit),
+.canvas [data-hidden] > :not(.sectionHead, .jobTools, .coverEdit, .tools, .resize),
 .canvas [data-hidden] .coverEdit > :not(.tools),
 .canvas [data-hidden] > .sectionHead h2 {
   opacity: 0.35;
@@ -812,79 +796,34 @@
 
 /* "Add" areas */
 
-.addTile {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px dashed color-mix(in srgb, var(--ink) 18%, transparent);
-  border-radius: var(--radius);
-  background: none;
-  color: var(--muted);
-  font: 500 13px/1.4 "Inter Variable", system-ui, sans-serif;
-  cursor: pointer;
-}
-
-.addTile:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--ink) 45%, transparent);
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
-}
-
 .sectionHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+  position: relative;
 }
 
 .sectionTools {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  z-index: 2;
   display: flex;
-  flex-shrink: 0;
-  margin-top: -6px;
 }
 
-.addSection > button {
-  margin-left: -9px;
-}
-
-.quiet,
-.addRow,
-.toolText {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.quiet {
   min-height: 28px;
   padding: 3px 9px;
   border: 0;
   border-radius: 6px;
   background: none;
-  color: var(--muted);
-  font: 500 12.5px/1.4 "Inter Variable", system-ui, sans-serif;
-  letter-spacing: 0;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.quiet:hover,
-.addRow:hover,
-.toolText:hover {
+.quiet:hover {
   background: color-mix(in srgb, currentColor 9%, transparent);
   color: var(--ink);
-}
-
-.toolText {
-  min-height: 28px;
-  color: var(--ink);
-}
-
-.addRow {
-  justify-self: start;
-  margin-left: -9px;
 }
 
 .corner {
@@ -893,41 +832,8 @@
   right: -4px;
 }
 
-.entryRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px;
-}
-
-.canvas .skillRow {
-  grid-template-columns: minmax(0, 11em) minmax(0, 1fr) auto;
-}
-
-.projectBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 .modelEdit .tools {
   z-index: 3;
-}
-
-.unit {
-  min-width: 34px;
-  height: 34px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--ink);
-  font: 500 14px/1 "Inter Variable", system-ui, sans-serif;
-  cursor: pointer;
-  position: relative;
-}
-
-.unit:hover {
-  background: color-mix(in srgb, var(--ink) 9%, var(--bg));
 }
 
 .asButton {
@@ -941,20 +847,6 @@
   outline-offset: 4px;
 }
 
-.adder {
-  justify-content: center;
-  width: 28px;
-  padding: 0 !important;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-
-.adder:hover {
-  background: color-mix(in srgb, currentColor 10%, transparent);
-}
-
 /* Settings that open in place */
 
 .panel {
@@ -964,10 +856,10 @@
   margin-top: 16px;
   padding: 18px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--bg);
   color: var(--ink);
-  font-size: 15px;
+  font-size: 14px;
   text-align: left;
 }
 
@@ -985,7 +877,7 @@
 
 .field label {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .field input {
@@ -1016,20 +908,13 @@
   flex: 1;
 }
 
-.hint {
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
 .danger,
 .error {
   color: var(--danger);
 }
 
 .error {
-  font-size: 14px;
+  font-size: 13px;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -1066,7 +951,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -1077,36 +962,15 @@
   object-fit: cover;
 }
 
-.portraitEmpty {
-  place-content: center;
-  justify-items: center;
-  gap: 6px;
-  padding: 12px;
-  border: 1px dashed color-mix(in srgb, currentColor 45%, transparent);
-}
-
-.portraitEmpty:hover {
-  background: color-mix(in srgb, currentColor 10%, transparent);
-}
-
 /* Experience */
 
-.canvas .job {
-  grid-template-columns: var(--logo) minmax(0, 1fr) auto;
-}
-
 .jobTools {
+  position: absolute;
+  top: -3px;
+  left: 100%;
+  z-index: 2;
   display: flex;
-  align-self: start;
-}
-
-.canvas[data-jobs="cards"] .job {
-  grid-template-columns: var(--logo) minmax(0, 1fr);
-}
-
-.canvas[data-jobs="cards"] .jobTools {
-  grid-column: 2;
-  margin-left: -8px;
+  padding-left: 6px;
 }
 
 .logoButton {
@@ -1142,10 +1006,6 @@
 /* Project page */
 
 .backButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
   padding: 0;
   border: 0;
   background: none;
@@ -1165,18 +1025,6 @@
   padding: 20px 16px 48px;
   background: light-dark(#eeefef, #101112);
   min-height: calc(100dvh - 44px);
-}
-
-.resumeBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  max-width: 8.5in;
-  margin: 0 auto 16px;
-  color: var(--muted);
-  font-family: "Inter Variable", system-ui, sans-serif;
-  font-size: 14px;
 }
 
 /* The text it falls back to can take several lines. */
@@ -1213,7 +1061,7 @@
 /* Write-up: one block per row, with its tools in the margin */
 
 .write {
-  --gutter: 58px;
+  --gutter: 30px;
 }
 
 .write .block {
@@ -1236,10 +1084,10 @@
 .blockTools {
   position: absolute;
   top: 0;
-  left: calc(-1 * var(--gutter) - 6px);
+  left: calc(-1 * var(--gutter));
   z-index: 2;
   display: flex;
-  width: calc(var(--gutter) + 6px);
+  width: var(--gutter);
   height: 1.7em;
   align-items: center;
   opacity: 0;
@@ -1251,8 +1099,8 @@
 }
 
 .blockTools .iconButton {
-  width: 27px;
-  height: 27px;
+  width: 28px;
+  height: 28px;
   color: var(--muted);
 }
 
@@ -1323,7 +1171,7 @@
   border-radius: var(--radius);
   background: var(--raised);
   font-family: "Geist Mono Variable", ui-monospace, monospace;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.6;
   letter-spacing: 0;
 }
@@ -1361,7 +1209,7 @@
   background: var(--raised);
   color: var(--ink);
   font-family: "Inter Variable", system-ui, sans-serif;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .mediaEmpty > .icon {
@@ -1382,7 +1230,7 @@
   height: 36px;
   padding: 0 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: none;
   color: inherit;
   font: inherit;
@@ -1398,18 +1246,6 @@
   gap: 8px;
   margin-top: 20px;
   font-family: "Inter Variable", system-ui, sans-serif;
-}
-
-.addMedia {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.addMedia .addTile {
-  flex: 1 1 200px;
-  width: auto;
-  min-height: 44px;
 }
 
 .linkForm {
@@ -1493,7 +1329,7 @@
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr) minmax(0, 1.05fr);
   height: calc(100dvh - 44px);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .codeView > * {
@@ -1501,18 +1337,19 @@
   min-height: 0;
 }
 
+.codeView:has(> .codeList[hidden]) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+}
+
+.codeEmpty {
+  display: grid;
+  flex: 1;
+  place-content: center;
+}
+
 .codeList {
   overflow-y: auto;
   border-right: 1px solid var(--line);
-}
-
-.codeListHead {
-  padding: 12px;
-}
-
-.codeListHead .button {
-  width: 100%;
-  justify-content: center;
 }
 
 .codeList ul {
@@ -1556,7 +1393,7 @@
 .codeList li small {
   display: block;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .codeMain {
@@ -1575,14 +1412,14 @@
 .codeName {
   flex: 1;
   min-width: 0;
-  height: 34px;
+  height: 28px;
   padding: 0 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 560;
 }
 
@@ -1606,28 +1443,6 @@
   min-height: 0;
 }
 
-.codeFoot {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--muted);
-}
-
-.codeEmpty {
-  display: grid;
-  flex: 1;
-  place-content: center;
-  justify-items: center;
-  gap: 18px;
-  text-align: center;
-}
-
-.codeEmpty h2 {
-  font-size: 15px;
-  font-weight: 500;
-  text-wrap: balance;
-}
-
 .codePreview {
   display: flex;
   flex-direction: column;
@@ -1642,12 +1457,12 @@
   border-color: var(--ink);
 }
 
-:is(.codeHead, .previewBar) select {
-  max-width: 180px;
-  height: 34px;
+:is(.codeHead, .slot) select {
+  max-width: 130px;
+  height: 28px;
   padding: 0 6px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: none;
   color: inherit;
   font: inherit;
@@ -1660,18 +1475,6 @@
   display: flex;
   flex-direction: column;
   height: calc(100dvh - 44px);
-}
-
-.previewBar {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  min-height: 50px;
-  padding: 7px 12px;
-  border-bottom: 1px solid var(--line);
-  font-size: 14px;
 }
 
 .previewTools {
@@ -1702,7 +1505,7 @@
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
   height: calc(100dvh - 44px);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .timeline {
@@ -1714,7 +1517,7 @@
 .timeline h2 {
   padding: 16px 10px 6px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -1746,7 +1549,7 @@
 
 .timeline small {
   color: light-dark(#157a40, #5fcf8f);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .entryText {
@@ -1897,7 +1700,7 @@
   height: calc(100dvh - 44px);
   border-left: 1px solid var(--line);
   background: var(--bg);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .styleHead {
@@ -1919,7 +1722,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 3px;
-  border-radius: 9px;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--ink) 6%, var(--bg));
 }
 
@@ -1932,15 +1735,6 @@
   white-space: nowrap;
 }
 
-.canvas .statusPick {
-  display: inline-grid;
-}
-
-.statusPick button {
-  min-height: 27px;
-  font-size: 13px;
-}
-
 .settingGroup {
   border-bottom: 1px solid var(--line);
 }
@@ -1950,7 +1744,7 @@
   align-items: center;
   gap: 11px;
   width: 100%;
-  min-height: 46px;
+  min-height: 38px;
   padding: 0 18px;
   border: 0;
   background: none;
@@ -1984,7 +1778,7 @@
 .found h2 {
   padding: 18px 18px 6px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -2012,7 +1806,7 @@
 
 .areaTitle {
   padding: 4px 18px 10px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -2021,11 +1815,11 @@
   align-items: center;
   gap: 5px;
   justify-self: start;
-  min-height: 30px;
+  min-height: 28px;
   margin: -6px 0 -4px -8px;
   padding: 2px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: none;
   color: var(--muted);
   font: inherit;
@@ -2073,8 +1867,8 @@
 }
 
 .line > .iconButton {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   margin: 0 -2px;
   color: var(--muted);
 }
@@ -2084,13 +1878,13 @@
   flex: 0 1 132px;
   min-width: 0;
   width: 132px;
-  height: 32px;
+  height: 28px;
   padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 6px;
   background: var(--bg);
   color: var(--ink);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .knobs .line > input[type="range"] {
@@ -2108,7 +1902,7 @@
   width: 30px;
   height: 18px;
   margin: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   appearance: none;
   background: color-mix(in srgb, var(--ink) 22%, var(--bg));
   cursor: pointer;
@@ -2138,7 +1932,7 @@
 .switch:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
-  border-radius: 9px;
+  border-radius: 8px;
 }
 
 .colorDot {
@@ -2146,7 +1940,7 @@
   height: 26px;
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 6px;
   background: var(--bg);
   cursor: pointer;
 }
@@ -2167,7 +1961,7 @@
 .ownFonts li span {
   flex: 1;
   min-width: 0;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .ownFonts small {
@@ -2186,8 +1980,8 @@
   position: absolute;
   top: -4px;
   right: 0;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   color: var(--muted);
 }
 
@@ -2203,7 +1997,7 @@
 
 .colorPick {
   width: 100%;
-  height: 34px;
+  height: 28px;
   margin-top: 8px;
   padding: 4px;
   border: 1px solid var(--line);
@@ -2318,10 +2112,10 @@
   max-width: calc(100vw - 32px);
   padding: 7px 7px 7px 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--bg);
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.2);
-  font-size: 14px;
+  font-size: 13px;
   transform: translateX(-50%);
   overflow-wrap: anywhere;
 }
@@ -2346,7 +2140,10 @@
 }
 
 @media (max-width: 1080px) {
-  .pages button span,
+  .bar:has(.slot:not(:empty)) .pages span {
+    display: none;
+  }
+
   .codeView {
     grid-template-columns: 200px minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
@@ -2369,7 +2166,7 @@
     width: auto;
     height: auto;
     margin-bottom: 2px;
-    border-radius: 9px;
+    border-radius: 8px;
     background: var(--bg);
     box-shadow: 0 0 0 1px var(--line);
     visibility: hidden;
@@ -2423,10 +2220,6 @@
     max-height: none;
   }
 
-  .codeEmpty {
-    padding: 48px 0;
-  }
-
   .menuWide .menuList {
     grid-template-columns: 1fr;
   }
@@ -2462,39 +2255,13 @@
     flex: 1;
   }
 
-  .canvas .skillRow,
-  .entryRow {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-  }
-
   .pair {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .canvas .job {
-    grid-template-columns: var(--logo) minmax(0, 1fr);
-  }
-
-  /* The photo buttons do not fit on a list's small photos. */
-  .canvas.canvas[data-layout="list"] .item:has(.coverEdit) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .jobTools {
-    grid-column: 2;
-    margin-left: -8px;
-  }
-
-  .skillRow > .jobTools,
-  .entryRow:not(.job) > .jobTools {
-    grid-column: 1;
-  }
-
-  .iconButton,
-  .grip {
-    min-width: 38px;
-    height: 40px;
+  .bar .iconButton {
+    width: 36px;
+    height: 36px;
   }
 
   .format .iconButton {
@@ -2520,15 +2287,299 @@
 }
 
 @media (hover: hover) {
-  .sectionHead :placeholder-shown,
-  .addSection {
+  .sectionHead :placeholder-shown {
     opacity: 0;
     transition: opacity 0.15s;
   }
 
-  section:is(:hover, :focus-within) > .sectionHead :placeholder-shown,
-  .canvas:hover .addSection,
-  .addSection:focus-within {
+  section:is(:hover, :focus-within) > .sectionHead :placeholder-shown {
     opacity: 1;
+  }
+}
+
+/* The page looks like the live one. What is empty only shows while you edit what it belongs to. */
+
+.away,
+.gone,
+.bare:not(:has(.uploading, .linkForm, .error:not(:empty))) {
+  display: none;
+}
+
+.canvas [data-optional]:not(:focus, :focus-within) {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.canvas [data-fields]:focus-within [data-optional] {
+  position: relative;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.canvas [data-fields]:not(:focus-within) :has(> [data-optional]:only-child) {
+  margin-block: 0;
+}
+
+.sectionHead:has([data-optional]) > h2:not(:focus-within) {
+  margin: 0;
+}
+
+.sectionHead:has([data-optional]) > .sectionTools {
+  top: -34px;
+  padding-bottom: 8px;
+}
+
+.uploading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  color: var(--muted);
+  font: 500 13px/1.4 "Inter Variable", system-ui, sans-serif;
+}
+
+.writeEnd {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  cursor: text;
+}
+
+.write {
+  position: relative;
+}
+
+.backButton::before {
+  content: "←" / "";
+  margin-right: 8px;
+}
+
+.nextButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.part {
+  position: relative;
+}
+
+.part[data-dragging] {
+  opacity: 0.4;
+}
+
+.part[data-target] {
+  outline: 2px solid #4c8dff;
+  outline-offset: 6px;
+  border-radius: var(--radius);
+}
+
+.coverOpen[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+/* Tools with no picture to sit on go above the corner. */
+.tools.above {
+  top: auto;
+  right: 0;
+  bottom: 100%;
+}
+
+/* Tiles of the bento grid */
+
+.tileBox {
+  position: relative;
+}
+
+.tileBox > .part[data-target],
+.tileBox > .item[data-target] {
+  outline-offset: 2px;
+}
+
+.tileBox .sectionTools {
+  top: -8px;
+  right: -10px;
+}
+
+.tileBox .jobTools {
+  top: -28px;
+  right: 0;
+  left: auto;
+  padding: 0;
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.tileBox .tools.above {
+  top: 8px;
+  right: 8px;
+  bottom: auto;
+}
+
+.tileBox[data-resizing] {
+  z-index: 3;
+}
+
+.tileBox[data-resizing] > :first-child {
+  outline: 2px solid #4c8dff;
+  outline-offset: 2px;
+}
+
+.resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.resize::after {
+  content: "";
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  border-radius: 0 0 3px;
+}
+
+@media (hover: hover) {
+  .tileBox:not(:hover, :focus-within, [data-resizing]) .resize {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .resize {
+    display: none;
+  }
+}
+
+/* What a page puts in the top bar */
+
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: 8px;
+}
+
+.slot:empty {
+  display: none;
+}
+
+.barNote {
+  color: var(--muted);
+}
+
+.strip {
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.strip.error {
+  color: var(--danger);
+}
+
+.strip:empty {
+  display: none;
+}
+
+.menuList button > i {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+/* Not enough room beside the page */
+@media (max-width: 1000px) {
+  .jobTools {
+    top: auto;
+    right: 0;
+    bottom: 100%;
+    left: auto;
+    padding: 0;
+    border-radius: 6px;
+    background: var(--bg);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+}
+
+@media (max-width: 760px) {
+  .bar:has(.slot:not(:empty)) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .bar:has(.slot:not(:empty))::after {
+    content: "";
+    order: 1;
+    width: 100%;
+  }
+
+  /* One row for all of it. A phone has no use for the other screen sizes. */
+  .slot {
+    order: 2;
+    flex: 1;
+    margin: 0;
+  }
+
+  .slot select {
+    max-width: 104px;
+  }
+
+  .bar:has(.slot:not(:empty)) .barTools {
+    flex: none;
+  }
+
+  .slot:not(:empty) ~ .barTools :is([aria-label="Undo"], [aria-label="Redo"], hr),
+  .previewTools > :not(:last-child),
+  .sides > :last-child,
+  .keep {
+    display: none;
+  }
+
+  .slot:not(:empty) ~ .barTools {
+    order: 3;
+  }
+
+  .slot:not(:empty) ~ .state {
+    order: 4;
+  }
+
+  .slot:not(:empty) ~ .state > :not(.dot) {
+    display: none;
+  }
+}
+
+/* Fingers need more room, and can't drag. */
+@media (hover: none) {
+  .menuList button {
+    min-height: 40px;
+  }
+
+  :is(.tools, .jobTools, .sectionTools) .grip {
+    display: none;
   }
 }

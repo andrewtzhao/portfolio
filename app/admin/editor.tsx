@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Logo, Tools, StatusIcon } from "@/app/parts";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Logo, Tools, StatusIcon, tileSpan } from "@/app/parts";
+import { Rich } from "@/app/writeup";
 import site from "@/app/site.module.css";
 import type { BlockType } from "@/lib/blocks";
 import { cleanSite, cleanUrl } from "@/lib/clean";
-import { projectGroups, sectionOrder } from "@/lib/projects";
+import { hasPage, homeTiles, projectGroups, sectionOrder, TILE_MAX } from "@/lib/projects";
 import { plainText } from "@/lib/rich";
 import { fontFaces, styleProps, withLook, type Style } from "@/lib/style";
-import type { Experience, Project, Section, Site, SiteLink } from "@/lib/types";
-import { findLogo, logout, saveSite } from "./actions";
+import type { Experience, Project, Section, Site, SiteLink, Tile } from "@/lib/types";
+import { findLogo, logout, saveDraft, saveSite } from "./actions";
 import styles from "./admin.module.css";
 import { findChanges, type Change as SiteChange } from "./changes";
 import { codeItems, CodeView } from "./code-view";
@@ -22,7 +23,7 @@ import { MoveTools, type ItemProps } from "./move-tools";
 import { EditPhotos } from "./photos";
 import { PreviewView } from "./preview-frame";
 import { FormatBar, RichEdit } from "./rich-edit";
-import { EditSection, PRESETS, SectionHead, type Preset } from "./section-edit";
+import { EditSection, PRESETS, sectionAdds, SectionHead, type Preset } from "./section-edit";
 import { allSettings, StylePanel } from "./style-panel";
 import {
   cx,
@@ -114,10 +115,11 @@ const PAGES: { view: string; name: string; icon: IconName }[] = [
   { view: "code", name: "Code", icon: "code" },
 ];
 
-export function Editor({ initial, direct }: { initial: Site; direct: boolean }) {
+export function Editor({ initial, initialDraft, direct }: { initial: Site; initialDraft: Site | null; direct: boolean }) {
   useEffect(() => setDirect(direct), [direct]);
-  const [draft, setDraft] = useState(initial);
-  const [saved, setSaved] = useState(initial);
+  const [draft, setDraft] = useState(initialDraft ?? initial);
+  const [saved, setSaved] = useState(initial); // what is live
+  const [kept, setKept] = useState(initialDraft ?? initial); // what is safe on the server, live or as a draft
   const [view, setView] = useState(""); // "" is the home page, "resume", "code", "history" or a project's id
   const [panel, setPanel] = useState("");
   const [styling, setStyling] = useState(false);
@@ -131,6 +133,7 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
   const steps = useRef({ undo: () => {}, redo: () => {} });
   const [scope, setScope] = useState<"site" | "project">("project");
   const [deleted, setDeleted] = useState<Deleted | null>(null);
+  const [cleared, setCleared] = useState<{ before: Site; blank: Site } | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [savedCount, setSavedCount] = useState(0);
@@ -196,6 +199,7 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
 
   const project = draft.projects.find((p) => p.id === view);
   const dirty = draft !== saved && JSON.stringify(draft) !== JSON.stringify(saved);
+  const loose = draft !== kept && JSON.stringify(draft) !== JSON.stringify(kept);
   const changes = useMemo(() => (dirty ? findChanges(saved, draft) : []), [dirty, saved, draft]);
 
   /* Undo and redo. Quick edits in a row, such as typing a word, are one step. */
@@ -260,7 +264,7 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
     editList(kind, (all) => all.filter((e) => e.id !== entry.id));
     setPanel("");
     if (view === entry.id) go("");
-    if (isBlank(entry)) return focus(`add-${kind}`);
+    if (isBlank(entry)) return focus("add");
     setDeleted({ kind, entry, index });
     focus("undo");
   };
@@ -294,14 +298,20 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
     const entry: Section = { id, kind, title: title ?? name, text: "", images: [], items, hidden: false };
     editList("sections", (all) => [...all, entry]);
     go("");
-    focus(items.length ? `${items[0].id}-title` : `${id}-title`);
+    if (kind === "photos") setTimeout(() => document.getElementById(`${id}-photos-add`)?.click(), 80); // straight to picking them
+    focus(items.length ? `${items[0].id}-title` : kind === "text" ? `${id}-text-0` : `${id}-title`);
   };
 
+  const bento = draft.style.arrange === "bento";
+  const setTiles = (change: (all: Tile[]) => Tile[]) => edit((s) => ({ ...s, tiles: change(homeTiles(s)) }));
+  /** Moves a section, or on the bento grid any tile, to where another one is. */
+  const placeAt = (from: string, to: string) =>
+    bento ? setTiles((all) => moveTo(all, (t) => t.id, from, to)) : edit((s) => ({ ...s, order: moveTo(sectionOrder(s), (x) => x, from, to) }));
   const moveSection = (id: string, step: 1 | -1) => {
-    const order = sectionOrder(draft);
+    const order = bento ? homeTiles(draft).map((t) => t.id) : sectionOrder(draft);
     const other = order[order.indexOf(id) + step];
     if (!other) return;
-    edit((s) => ({ ...s, order: moveTo(sectionOrder(s), (x) => x, id, other) }));
+    placeAt(id, other);
     focus(`${id}-menu`);
   };
 
@@ -327,6 +337,7 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
         // An upload that just started also needs its row to stay where it is.
         if (!running.current) setDraft((now) => (now === draft ? result.site : now));
         setSaved(result.site);
+        setKept(result.site);
         setDeleted((now) => (now === deleted ? null : now));
         setSavedCount((n) => n + 1);
       } else {
@@ -340,10 +351,54 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
     }
   };
 
+  /** Keeps the edits for later. The live site stays as it is. */
+  const keep = async (site: Site = draft): Promise<boolean> => {
+    if (busy.current) return false;
+    if (uploads) {
+      setError("Wait for the upload to finish.");
+      return false;
+    }
+    busy.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const result = await saveDraft(JSON.stringify(site) === JSON.stringify(saved) ? null : site);
+      if (result.ok) setKept(site);
+      else setError(result.error);
+      return result.ok;
+    } catch {
+      setError("Could not reach the server. Your edits are still here, so try again.");
+      return false;
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  };
+
+  /** Opens a live page. Some browsers replace this tab instead of opening one, so the edits are kept first. */
+  const visit = async (path: string) => {
+    if (loose && !(await keep())) return;
+    await new Promise((done) => setTimeout(done, 60)); // lets the warning about unsaved edits go away
+    if (!window.open(path, "_blank")) location.assign(path);
+  };
+
   const discard = () => {
     editFrom(() => saved);
+    if (kept !== saved) void keep(saved);
     setDeleted(null);
     setPanel("");
+  };
+
+  /** A blank site. What is live stays until the next publish, and Undo steps back. */
+  const restart = () => {
+    const blank: Site = { ...cleanSite({}), name: "" };
+    setCleared({ before: draft, blank });
+    editFrom(() => blank);
+    setDeleted(null);
+    setPanel("");
+    setPreview(false);
+    go("");
+    focus("name");
   };
 
   const openStyle = (part = "", find = "") => {
@@ -368,7 +423,7 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        save();
+        if (loose) void keep();
       }
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && !e.defaultPrevented && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -386,7 +441,7 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const unsafeToLeave = dirty || uploads > 0 || saving;
+  const unsafeToLeave = loose || uploads > 0 || saving;
   useEffect(() => {
     if (!unsafeToLeave) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -396,7 +451,7 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
 
   const working = saving || uploads > 0;
   const count = changes.length;
-  const status = error || (saving ? "Saving" : uploads ? "Uploading" : dirty ? (count === 1 ? "1 change" : count ? `${count} changes` : "Not saved") : "");
+  const status = error || (saving ? "Saving" : uploads ? "Uploading" : dirty ? (!loose ? "Draft saved" : count === 1 ? "1 change" : count ? `${count} changes` : "Not saved") : "");
 
   // A project's own settings sit on top of the site's.
   const styleScope = project ? scope : "site";
@@ -416,18 +471,27 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
         edit((s) => ({ ...s, code: [...s.code, { ...code, id, on: true }] }));
         setSnippet(id);
       });
-    const site: MenuItem[] = [
+    const press = (id: string) => () => document.getElementById(id)?.click();
+    const at = (id: string) => () => focus(id);
+    if (project) {
+      const p = project;
+      return [
+        { name: "Photos or videos", icon: "photo", group: "This project", words: "gallery cover upload gif", run: press(`${p.id}-photos-add`) },
+        { name: "Video link", icon: "video", group: "This project", words: "youtube vimeo", run: press(`${p.id}-photos-link`) },
+        ...(p.model ? [] : [{ name: "3D model", icon: "cube" as const, group: "This project", words: "stl glb cad", run: press(`${p.id}-model-add`) }]),
+        { name: "Link", icon: "link", group: "This project", words: "github website button", run: press(`${p.id}-links-add`) },
+        ...(p.year && p.role && p.tools ? [] : [{ name: "Year, role and tools", icon: "note" as const, group: "This project", words: "details facts", run: at(`${p.id}-${!p.year ? "year" : !p.role ? "role" : "tools"}`) }]),
+        ...blockItems((type, text) => writer.current?.(type, text)),
+      ];
+    }
+    return [
       { name: "Project", icon: "cube", group: "Site", run: addProject },
       { name: "Job", icon: "work", group: "Site", words: "experience work", run: addJob },
-      ...PRESETS.map((p) => ({ name: p.name, icon: p.icon, group: "Sections", words: p.words, run: () => addSection(p) })),
-    ];
-    if (!project) return site;
-    const press = (id: string) => () => document.getElementById(id)?.click();
-    return [
-      { name: "Photos or videos on top", icon: "photo", group: "This project", words: "gallery cover upload gif", run: press(`${project.id}-photos-add`) },
-      { name: "3D model on top", icon: "cube", group: "This project", words: "stl glb cad", disabled: Boolean(project.model), run: press(`${project.id}-model-add`) },
-      { name: "Link", icon: "link", group: "This project", words: "github website button", run: press(`${project.id}-links-add`) },
-      ...blockItems((type, text) => writer.current?.(type, text)),
+      { name: "Link", icon: "link", group: "Site", words: "github linkedin email resume", run: press("links-add") },
+      ...(draft.photo ? [] : [{ name: "Photo of you", icon: "people" as const, group: "Site", words: "portrait", run: press("portrait") }]),
+      ...(draft.intro ? [] : [{ name: "Intro", icon: "text" as const, group: "Site", run: at("intro") }]),
+      ...(draft.footer ? [] : [{ name: "Footer", icon: "divider" as const, group: "Site", run: at("footer") }]),
+      ...PRESETS.map((x) => ({ name: x.name, icon: x.icon, group: "Sections", words: x.words, run: () => addSection(x) })),
     ];
   };
 
@@ -442,7 +506,20 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
   const aiItems: MenuItem[] = [
     { name: "Copy page for AI", icon: "ai", group: "Site", words: "context html css ui prompt", run: () => say(copyPage(draft, page), "Copied") },
   ];
+  const projectItems = (): MenuItem[] => {
+    if (!project) return [];
+    const set = (patch: Partial<Project>) => editEntry<Project>("projects", project.id)((now) => ({ ...now, ...patch }));
+    return [
+      { name: "In progress", group: "This project", checked: project.inProgress, run: () => set({ inProgress: true }) },
+      { name: "Completed", group: "This project", checked: !project.inProgress, run: () => set({ inProgress: false }) },
+      { name: "Duplicate", icon: "copy", group: "This project", run: () => duplicate("projects", project) },
+      { name: project.hidden ? "Show on the site" : "Hide from the site", icon: project.hidden ? "shown" : "hidden", group: "This project", run: () => set({ hidden: !project.hidden }) },
+      { name: "Delete", icon: "trash", group: "This project", danger: true, run: () => remove("projects", project) },
+    ];
+  };
   const moreItems = (): MenuItem[] => [
+    ...projectItems(),
+    { name: "Save draft", icon: "file", group: "Editor", note: "⌘S", disabled: !loose, run: () => void keep() },
     { name: "Find anything", icon: "search", group: "Editor", note: "⌘K", run: () => setMenu(true) },
     { name: "Versions", icon: "clock", group: "Editor", words: "history changes before after restore", run: () => go("history") },
     ...aiItems,
@@ -460,7 +537,8 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
       },
     },
     { name: "Open a copy", icon: "upload", group: "Site", words: "import restore backup json", run: () => importer.current?.click() },
-    { name: "View site", icon: "view", group: "Site", run: () => void window.open("/", "_blank", "noopener") },
+    { name: "View site", icon: "view", group: "Site", run: () => void visit("/") },
+    { name: "Start from scratch", icon: "trash", group: "Site", words: "blank clear new empty erase", run: restart },
     {
       name: "Sign out",
       icon: "leave",
@@ -474,8 +552,8 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
     ...PAGES.map((p) => ({ name: p.name, icon: p.icon, group: "Go to", run: () => go(p.view) })),
     ...draft.projects.map((p) => ({ name: nameOf(p) || "New project", icon: "photo" as const, group: "Go to", words: "project", run: () => go(p.id) })),
     { name: preview ? "Back to editing" : "Preview", icon: "play", group: "Go to", run: () => setPreview(!preview) },
-    { name: "Save", icon: "check", group: "Go to", note: "⌘S", disabled: !dirty, run: () => void save() },
-    ...moreItems().slice(1),
+    { name: "Publish", icon: "check", group: "Go to", words: "save live", disabled: !dirty, run: () => void save() },
+    ...moreItems().filter((i) => i.name !== "Find anything"),
     ...addItems().map((i) => ({ ...i, group: "Add", words: `add ${i.words ?? ""}` })),
     ...allSettings.map((s) => ({ name: s.name, icon: s.icon, group: "Customize", words: `${s.group} setting`, run: () => openStyle("", s.name) })),
   ];
@@ -501,6 +579,7 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
           ))}
         </nav>
         {project && <span className={styles.crumb}>{nameOf(project) || "New project"}</span>}
+        <div id="bar-slot" className={styles.slot} />
         <span className={styles.push} />
         <div className={styles.barTools}>
           {!preview && (view === "" || project) && (
@@ -533,8 +612,13 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
           {working ? <Icon name="wait" /> : <span className={cx(styles.dot, dirty || error ? styles.dotEdited : styles.dotLive)} />}
           {status && <span role="status">{status}</span>}
         </button>
+        {loose && (
+          <button type="button" className={cx(styles.quiet, styles.keep)} disabled={saving} onClick={() => void keep()}>
+            Save draft
+          </button>
+        )}
         <button type="button" className={styles.primary} aria-disabled={!dirty || saving} onClick={save}>
-          Save
+          Publish
         </button>
         <input
           ref={importer}
@@ -551,7 +635,7 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
               editFrom(() => cleanSite(read));
               setDeleted(null);
               go("");
-              setNote("Opened. It goes live when you save.");
+              setNote("Opened. It goes live when you publish.");
             } catch {
               setNote("This isn't a copy of a portfolio.");
             }
@@ -581,7 +665,7 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
       ) : view === "code" ? (
         <CodeView draft={draft} edit={edit} picked={snippet} onPick={setSnippet} />
       ) : view === "resume" ? (
-        <ResumeView draft={draft} edit={edit} />
+        <ResumeView draft={draft} edit={edit} onVisit={() => void visit("/resume")} />
       ) : (
         <div className={styles.workspace}>
           {draft.fonts.length > 0 && <style>{fontFaces(draft.fonts)}</style>}
@@ -601,19 +685,14 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
               <ProjectView
                 key={`${project.id}-${resets}`}
                 project={project}
-                siteName={draft.name}
+                draft={draft}
                 look={look}
                 onChange={editEntry<Project>("projects", project.id)}
-                onStyle={() => {
-                  setScope("project");
-                  openStyle();
-                }}
+                open={go}
                 onBack={() => {
                   go("");
-                  focus(`${project.id}-open`);
+                  focus(`${project.id}-menu`);
                 }}
-                onCopy={() => duplicate("projects", project)}
-                onRemove={() => remove("projects", project)}
               />
             ) : (
               <HomeView
@@ -633,12 +712,11 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
                 }
                 remove={remove}
                 duplicate={duplicate}
-                addProject={addProject}
-                addJob={addJob}
-                addItems={addItems}
                 customize={openStyle}
                 copyPart={(part) => say(copyPage(draft, "", { part }), "Copied")}
                 moveSection={moveSection}
+                placeAt={placeAt}
+                setTiles={setTiles}
                 resets={resets}
               />
             )}
@@ -671,9 +749,17 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
       <FormatBar />
       {menu && <Menu label="Find anything" search="Find anything" items={everything()} onClose={() => setMenu(false)} />}
 
-      {deleted ? (
+      {cleared && cleared.blank === draft ? (
+        <div className={styles.toast} role="status">
+          <span>Cleared. Your live site stays until you publish.</span>
+          <button type="button" className={styles.button} onClick={() => editFrom(() => cleared.before)}>
+            Undo
+          </button>
+          <IconButton icon="close" label="Dismiss" onClick={() => setCleared(null)} />
+        </div>
+      ) : deleted ? (
         <div className={styles.toast}>
-          <span>Deleted {nameOf(deleted.entry) || "entry"}. It stays live until you save.</span>
+          <span>Deleted {nameOf(deleted.entry) || "entry"}. It stays live until you publish.</span>
           <button type="button" id="undo" className={styles.button} onClick={() => undo(deleted)}>
             Undo
           </button>
@@ -701,23 +787,37 @@ function HomeView(props: {
   move: (kind: Kind, id: string, step: 1 | -1) => void;
   reorder: (kind: Kind, from: string, to: string) => void;
   remove: (kind: Kind, entry: Entry) => void;
-  addProject: () => void;
-  addJob: () => void;
   duplicate: (kind: Kind, entry: Entry) => void;
-  addItems: () => MenuItem[];
   customize: (area: string) => void;
   copyPart: (selector: string) => void;
   moveSection: (id: string, step: 1 | -1) => void;
+  placeAt: (from: string, to: string) => void;
+  setTiles: (change: (all: Tile[]) => Tile[]) => void;
   resets: number;
 }) {
   const { draft, edit, editEntry } = props;
-  const order = sectionOrder(draft);
+  const bento = draft.style.arrange === "bento";
+  const tiles = homeTiles(draft).filter((t) => t.id !== "experience" || draft.experience.length);
+  const order = bento ? tiles.map((t) => t.id) : sectionOrder(draft);
+  const parts = useReorder(props.placeAt);
   const place = (id: string) => ({
     id,
     first: order[0] === id,
     last: order.at(-1) === id,
     onMove: (step: 1 | -1) => props.moveSection(id, step),
+    handleProps: parts.handleProps(id),
+    tile: bento ? sizes(id) : undefined,
   });
+  const resize = (id: string, size: Partial<Tile>) => props.setTiles((all) => all.map((t) => (t.id === id ? { ...t, ...size } : t)));
+  const sizes = (id: string): MenuItem[] => {
+    const { w, h } = tiles.find((t) => t.id === id) ?? { w: 1, h: 1 };
+    return [
+      { name: "Wider", icon: "toRight", group: "Size", disabled: w >= TILE_MAX.w, run: () => resize(id, { w: w + 1 }) },
+      { name: "Narrower", icon: "toLeft", group: "Size", disabled: w <= 1, run: () => resize(id, { w: w - 1 }) },
+      { name: "Taller", icon: "toDown", group: "Size", disabled: h >= TILE_MAX.h, run: () => resize(id, { h: h + 1 }) },
+      { name: "Shorter", icon: "toUp", group: "Size", disabled: h <= 1, run: () => resize(id, { h: h - 1 }) },
+    ];
+  };
   const set = (patch: Partial<Site>) => edit((s) => ({ ...s, ...patch }));
   const portrait = useUploads();
   const projects = useReorder((from, to) => props.reorder("projects", from, to));
@@ -733,23 +833,32 @@ function HomeView(props: {
 
   const tools = (area: string, part: string): MenuItem[] => [
     { name: "Customize", icon: "style", run: () => props.customize(area) },
-    { name: "Copy its code for AI", icon: "ai", run: () => props.copyPart(part) },
+    { name: "Copy for AI", icon: "ai", run: () => props.copyPart(part) },
   ];
 
+  const card = (p: Project, rest: Pick<ItemProps, "first" | "last" | "onMove" | "itemProps" | "handleProps"> & { label: boolean; sizes?: MenuItem[] }) => (
+    <ProjectCard
+      key={p.id}
+      project={p}
+      showTools={draft.style.tools === "show"}
+      onChange={editEntry<Project>("projects", p.id)}
+      onOpen={() => props.open(p.id)}
+      onRemove={() => props.remove("projects", p)}
+      onCopy={() => props.duplicate("projects", p)}
+      {...rest}
+    />
+  );
+
   const work = (
-    <section key="projects" className={site.section} aria-label="Projects" data-area="projects">
+    <section key="projects" data-item {...parts.itemProps("projects")} className={cx(site.section, styles.part)} aria-label="Projects" data-area="projects">
       <SectionHead
         {...place("projects")}
         title={draft.projectsTitle}
         placeholder="Title"
         onTitle={(projectsTitle) => set({ projectsTitle })}
+        optional={draft.projects.length > 0}
         items={tools("projects", "#projects")}
-      >
-        <button type="button" id="add-projects" className={styles.quiet} onClick={props.addProject}>
-          <Icon name="plus" />
-          Project
-        </button>
-      </SectionHead>
+      />
       {projectGroups(draft.projects, draft.style).map((group) => (
         <div key={group.key} className={site.group}>
           {group.key !== "all" && (
@@ -765,23 +874,16 @@ function HomeView(props: {
             </h2>
           )}
           <div className={site.projects}>
-            {group.projects.map((p, i) => (
-              <ProjectCard
-                key={p.id}
-                project={p}
-                showTools={draft.style.tools === "show"}
-                label={p.inProgress && draft.style.status === "label"}
-                onChange={editEntry<Project>("projects", p.id)}
-                onOpen={() => props.open(p.id)}
-                onMove={(step) => props.move("projects", p.id, step)}
-                onRemove={() => props.remove("projects", p)}
-                onCopy={() => props.duplicate("projects", p)}
-                first={i === 0}
-                last={i === group.projects.length - 1}
-                itemProps={projects.itemProps(p.id)}
-                handleProps={projects.handleProps(p.id)}
-              />
-            ))}
+            {group.projects.map((p, i) =>
+              card(p, {
+                label: p.inProgress && draft.style.status === "label",
+                first: i === 0,
+                last: i === group.projects.length - 1,
+                onMove: (step) => props.move("projects", p.id, step),
+                itemProps: projects.itemProps(p.id),
+                handleProps: projects.handleProps(p.id),
+              }),
+            )}
           </div>
         </div>
       ))}
@@ -789,19 +891,15 @@ function HomeView(props: {
   );
 
   const experience = (
-    <section key="experience" className={site.section} aria-label="Experience" data-area="experience">
+    <section key="experience" data-item {...parts.itemProps("experience")} className={cx(site.section, styles.part)} aria-label="Experience" data-area="experience">
       <SectionHead
         {...place("experience")}
         title={draft.experienceTitle}
         placeholder="Title"
         onTitle={(experienceTitle) => set({ experienceTitle })}
+        optional={draft.experience.length > 0}
         items={tools("experience", "#experience")}
-      >
-        <button type="button" id="add-experience" className={styles.quiet} onClick={props.addJob}>
-          <Icon name="plus" />
-          Job
-        </button>
-      </SectionHead>
+      />
       <div className={site.jobs}>
         {draft.experience.map((e, i) => (
           <Job
@@ -821,11 +919,36 @@ function HomeView(props: {
     </section>
   );
 
+  const extra = (id: string) => {
+    const s = draft.sections.find((x) => x.id === id);
+    if (!s) return null;
+    const change = editEntry<Section>("sections", id);
+    return (
+      <section key={id} data-item {...parts.itemProps(id)} className={cx(site.section, styles.part)} aria-label={s.title || "this section"} data-area="section" data-hidden={s.hidden || undefined}>
+        <SectionHead
+          {...place(id)}
+          title={s.title}
+          placeholder="Title"
+          optional={Boolean(s.items.length || s.images.length || s.text)}
+          onTitle={(title) => change((now) => ({ ...now, title }))}
+          items={[
+            ...sectionAdds(s),
+            ...tools("section", `[data-id="${id}"]`),
+            { name: "Duplicate", icon: "copy", run: () => props.duplicate("sections", s) },
+            { name: s.hidden ? "Show on the site" : "Hide from the site", icon: s.hidden ? "shown" : "hidden", run: () => change((now) => ({ ...now, hidden: !s.hidden })) },
+            { name: "Delete", icon: "trash", danger: true, run: () => props.remove("sections", s) },
+          ]}
+        />
+        <EditSection section={s} color={draft.style.color} resets={props.resets} newId={newId} onChange={change} />
+      </section>
+    );
+  };
+
   return (
     <>
       <header className={site.band} data-area="header">
         <div className={`${site.inner} ${site.hero}`}>
-          <div className={site.heroText}>
+          <div className={site.heroText} data-fields>
             <h1 className={site.name}>
               <Edit id="name" label="Your name" placeholder="Your name" value={draft.name} onChange={(name) => set({ name })} />
             </h1>
@@ -834,6 +957,7 @@ function HomeView(props: {
                 id="intro"
                 label="Intro"
                 placeholder="Intro"
+                optional={draft.projects.length > 0}
                 value={draft.intro}
                 onChange={(intro) => set({ intro })}
               />
@@ -844,11 +968,11 @@ function HomeView(props: {
               onChange={(change) => edit((s) => ({ ...s, links: change(s.links) }))}
             />
           </div>
-          <div className={styles.portraitEdit} data-area="photo">
+          <div className={cx(styles.portraitEdit, !draft.photo && !portrait.busy && !portrait.error && styles.gone)} data-area="photo">
             <FileButton
               id="portrait"
               label={draft.photo ? "Change your photo" : "Add a photo of you"}
-              className={cx(site.portrait, styles.portraitButton, !draft.photo && styles.portraitEmpty)}
+              className={cx(site.portrait, styles.portraitButton)}
               accept="image/*"
               disabled={portrait.busy}
               onPick={pickPortrait}
@@ -870,36 +994,30 @@ function HomeView(props: {
           </div>
         </div>
       </header>
-      <main className={`${site.inner} ${site.main} ${site.sections}`}>
-        {order.map((id) => {
-          if (id === "projects") return work;
-          if (id === "experience") return experience;
-          const s = draft.sections.find((x) => x.id === id);
-          if (!s) return null;
-          const change = editEntry<Section>("sections", id);
-          const name = s.title || "this section";
-          return (
-            <section key={id} className={site.section} aria-label={name} data-area="section" data-hidden={s.hidden || undefined}>
-              <SectionHead
-                {...place(id)}
-                title={s.title}
-                placeholder="Title"
-                onTitle={(title) => change((now) => ({ ...now, title }))}
-                items={[
-                  ...tools("section", `[data-id="${id}"]`),
-                  { name: "Duplicate section", icon: "copy", run: () => props.duplicate("sections", s) },
-                  { name: s.hidden ? "Show on the site" : "Hide from the site", icon: s.hidden ? "shown" : "hidden", run: () => change((now) => ({ ...now, hidden: !s.hidden })) },
-                  { name: "Delete section", icon: "trash", danger: true, run: () => props.remove("sections", s) },
-                ]}
-              />
-              <EditSection section={s} color={draft.style.color} resets={props.resets} newId={newId} onChange={change} />
-            </section>
-          );
-        })}
-        <div className={styles.addSection}>
-          <MenuButton id="add-sections" label="Add a section" text="Section" icon="plus" search="Add something" wide className={styles.quiet} items={props.addItems} />
-        </div>
-        <footer className={site.footer}>
+      <main className={cx(site.inner, site.main, bento ? site.bento : site.sections)}>
+        {bento
+          ? tiles.map((t, i) => {
+              const p = draft.projects.find((x) => x.id === t.id);
+              return (
+                <TileBox key={t.id} tile={t} name={p?.title || "this tile"} onSize={(size) => resize(t.id, size)}>
+                  {p
+                    ? card(p, {
+                        label: p.inProgress && draft.style.status !== "hide",
+                        first: i === 0,
+                        last: i === tiles.length - 1,
+                        onMove: (step) => props.moveSection(p.id, step),
+                        itemProps: parts.itemProps(p.id),
+                        handleProps: parts.handleProps(p.id),
+                        sizes: sizes(p.id),
+                      })
+                    : t.id === "experience"
+                      ? experience
+                      : extra(t.id)}
+                </TileBox>
+              );
+            })
+          : order.map((id) => (id === "projects" ? draft.projects.length > 0 && work : id === "experience" ? draft.experience.length > 0 && experience : extra(id)))}
+        <footer className={site.footer} data-optional={draft.footer ? undefined : ""}>
           <RichEdit
             id="footer"
             label="Footer"
@@ -914,15 +1032,65 @@ function HomeView(props: {
   );
 }
 
+/** A tile of the bento grid, with a corner to drag for its size. */
+function TileBox({ tile, name, onSize, children }: { tile: Tile; name: string; onSize: (size: { w: number; h: number }) => void; children: ReactNode }) {
+  const [live, setLive] = useState<{ w: number; h: number } | null>(null);
+  const start = useRef<{ x: number; y: number; column: number; row: number } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const size = live ?? tile;
+  const by = (w: number, h: number) => ({
+    w: Math.max(1, Math.min(TILE_MAX.w, tile.w + w)),
+    h: Math.max(1, Math.min(TILE_MAX.h, tile.h + h)),
+  });
+  const stop = (keep: boolean) => {
+    if (keep && live && (live.w !== tile.w || live.h !== tile.h)) onSize(live);
+    start.current = null;
+    setLive(null);
+  };
+  return (
+    <div ref={box} className={cx(site.tile, styles.tileBox)} style={tileSpan(size)} data-h={size.h} data-resizing={live ? "" : undefined}>
+      {children}
+      <button
+        type="button"
+        className={styles.resize}
+        aria-label={`Size of ${name}, ${size.w} by ${size.h}. Use the arrow keys.`}
+        title="Drag to resize"
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.focus({ preventScroll: true });
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const grid = getComputedStyle(box.current!.parentElement!);
+          const gap = parseFloat(grid.columnGap) || 0;
+          start.current = { x: e.clientX, y: e.clientY, column: parseFloat(grid.gridTemplateColumns) + gap, row: 160 + gap };
+          setLive({ w: tile.w, h: tile.h });
+        }}
+        onPointerMove={(e) => {
+          const from = start.current;
+          if (from) setLive(by(Math.round((e.clientX - from.x) / from.column), Math.round((e.clientY - from.y) / from.row)));
+        }}
+        onPointerUp={() => stop(true)}
+        onPointerCancel={() => stop(false)}
+        onKeyDown={(e) => {
+          const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+          if (!step) return;
+          e.preventDefault();
+          onSize(by(step[0], step[1]));
+        }}
+      />
+    </div>
+  );
+}
+
 function ProjectCard({
   project: p,
   showTools,
   label,
+  sizes,
   onChange,
   onOpen,
   itemProps,
   ...item
-}: ItemProps & { project: Project; showTools: boolean; label: boolean; onChange: Change<Project>; onOpen: () => void }) {
+}: ItemProps & { project: Project; showTools: boolean; label: boolean; sizes?: MenuItem[]; onChange: Change<Project>; onOpen: () => void }) {
   const set = (patch: Partial<Project>) => onChange((now) => ({ ...now, ...patch }));
   const { busy, error, run } = useUploads();
   const add = (files: File[]) => {
@@ -937,10 +1105,35 @@ function ProjectCard({
   const drop = useFileDrop(add);
   const cover = p.images[0];
   const name = p.title || "New project";
+  const tools = (
+    <div className={cx(styles.tools, !cover && styles.above)}>
+      <MoveTools
+        id={p.id}
+        name={name}
+        hidden={p.hidden}
+        onHide={(hidden) => set({ hidden })}
+        extra={[
+          { name: "Open page", icon: "jump", run: onOpen },
+          ...(cover ? [] : [{ name: "Add photos or videos", icon: "photo" as const, run: () => document.getElementById(`${p.id}-cover-add`)?.click() }]),
+          { name: "In progress", group: "Status", checked: p.inProgress, run: () => set({ inProgress: true }) },
+          { name: "Completed", group: "Status", checked: !p.inProgress, run: () => set({ inProgress: false }) },
+          ...(sizes ??
+            ([["", "Automatic"], ["wide", "Full"], ["half", "Half"]] as const).map(([size, label]) => ({
+              name: label,
+              group: "Width",
+              checked: p.size === size,
+              run: () => set({ size }),
+            }))),
+        ]}
+        {...item}
+      />
+    </div>
+  );
 
   return (
     <div
       data-item
+      data-fields
       {...itemProps}
       onDragLeave={drop.dropProps.onDragLeave}
       onDragOver={(e) => {
@@ -955,49 +1148,27 @@ function ProjectCard({
       data-size={p.size || undefined}
       data-hidden={p.hidden || undefined}
     >
-      <div className={cx(site.cover, styles.coverEdit)}>
-        {cover ? (
-          <button type="button" className={styles.coverOpen} tabIndex={-1} aria-hidden="true" onClick={onOpen}>
-            <img src={cover.src} alt="" />
+      <FileButton id={`${p.id}-cover-add`} className={styles.away} accept={`${ACCEPT.photo},${ACCEPT.video}`} multiple disabled={busy} onPick={add}>
+        Add photos or videos
+      </FileButton>
+      {cover ? (
+        <div className={cx(site.cover, styles.coverEdit)}>
+          {/* The picture opens the project, and can be dragged to move it. */}
+          <button type="button" className={styles.coverOpen} tabIndex={-1} aria-hidden="true" onClick={onOpen} {...item.handleProps}>
+            <img src={cover.src} alt="" draggable={false} />
             {p.model && <span className={site.has3d}>3D</span>}
           </button>
-        ) : (
-          <FileButton
-            className={styles.addTile}
-            accept={`${ACCEPT.photo},${ACCEPT.video}`}
-            multiple
-            disabled={busy}
-            onPick={add}
-          >
-            <Icon name={busy ? "wait" : "photo"} />
-            {busy ? "Uploading" : "Add a photo or video"}
-          </FileButton>
-        )}
-        <div className={styles.tools}>
-          <button type="button" id={`${p.id}-open`} className={styles.toolText} aria-label={`Edit the page of ${name}`} onClick={onOpen}>
-            <Icon name="edit" />
-            Edit page
-          </button>
-          <MoveTools
-            id={p.id}
-            name={name}
-            hidden={p.hidden}
-            onHide={(hidden) => set({ hidden })}
-            extra={[
-              { name: "In progress", icon: "clock", group: "Status", checked: p.inProgress, run: () => set({ inProgress: true }) },
-              { name: "Completed", icon: "check", group: "Status", checked: !p.inProgress, run: () => set({ inProgress: false }) },
-              ...([["", "Automatic"], ["wide", "Full width"], ["half", "Half width"]] as const).map(([size, label]) => ({
-                name: label,
-                icon: "size" as const,
-                group: "Width",
-                checked: p.size === size,
-                run: () => set({ size }),
-              })),
-            ]}
-            {...item}
-          />
+          {tools}
         </div>
-      </div>
+      ) : (
+        tools
+      )}
+      {busy && (
+        <div className={styles.uploading} role="status">
+          <Icon name="wait" />
+          Uploading
+        </div>
+      )}
       <div className={site.info}>
         <div className={site.row}>
           <h3 className={site.title}>
@@ -1005,7 +1176,7 @@ function ProjectCard({
           </h3>
           <span className={site.date}>
             {label && <span className={site.status}><StatusIcon done={false} />In progress</span>}
-            <Edit id={`${p.id}-year`} label={`Year for ${name}`} placeholder="Year" value={p.year} onChange={(year) => set({ year })} />
+            <Edit id={`${p.id}-year`} label={`Year for ${name}`} placeholder="Year" optional value={p.year} onChange={(year) => set({ year })} />
           </span>
         </div>
         <div className={site.text}>
@@ -1013,6 +1184,7 @@ function ProjectCard({
             id={`${p.id}-summary`}
             label={`Summary of ${name}`}
             placeholder="Summary"
+            optional
             max={1000}
             value={p.summary}
             onChange={(summary) => set({ summary })}
@@ -1045,7 +1217,7 @@ function Job({
   };
 
   return (
-    <article data-item {...itemProps} className={cx(site.job, styles.item, styles.job)} data-hidden={e.hidden || undefined}>
+    <article data-item data-fields {...itemProps} className={cx(site.job, styles.item, styles.job)} data-hidden={e.hidden || undefined}>
       <button
         type="button"
         id={`${e.id}-logo`}
@@ -1070,17 +1242,18 @@ function Job({
             <Edit id={`${e.id}-company`} label="Company" placeholder="Company" value={e.company} onChange={(company) => set({ company })} />
           </h3>
           <span className={site.date}>
-            <Edit id={`${e.id}-dates`} label={`Dates at ${name}`} placeholder="Dates" value={e.dates} onChange={(dates) => set({ dates })} />
+            <Edit id={`${e.id}-dates`} label={`Dates at ${name}`} placeholder="Dates" optional value={e.dates} onChange={(dates) => set({ dates })} />
           </span>
         </div>
         <div>
-          <Edit id={`${e.id}-role`} label={`Role at ${name}`} placeholder="Role" value={e.role} onChange={(role) => set({ role })} />
+          <Edit id={`${e.id}-role`} label={`Role at ${name}`} placeholder="Role" optional={Boolean(e.company)} value={e.role} onChange={(role) => set({ role })} />
         </div>
         <div className={site.text}>
           <RichEdit
             id={`${e.id}-description`}
             label={`What you did at ${name}`}
             placeholder="Description"
+            optional
             value={e.description}
             onChange={(description) => set({ description })}
           />
@@ -1155,22 +1328,18 @@ function Job({
 
 function ProjectView({
   project: p,
-  siteName,
+  draft,
   look,
   onChange,
-  onStyle,
+  open,
   onBack,
-  onCopy,
-  onRemove,
 }: {
   project: Project;
-  siteName: string;
+  draft: Site;
   look: Style;
   onChange: Change<Project>;
-  onStyle: () => void;
+  open: (id: string) => void;
   onBack: () => void;
-  onCopy: () => void;
-  onRemove: () => void;
 }) {
   const set = (patch: Partial<Project>) => onChange((now) => ({ ...now, ...patch }));
   const facts = [
@@ -1178,27 +1347,20 @@ function ProjectView({
     ["role", "Role", "What you did"],
     ["tools", "Tools", "SolidWorks, Python"],
   ] as const;
+  const status = p.inProgress && draft.style.status !== "hide";
+  const pages = projectGroups(draft.projects.filter((x) => !x.hidden), draft.style).flatMap((g) => g.projects).filter(hasPage);
+  const next = pages.length > 1 && look.nextLink === "show" ? pages[(pages.findIndex((x) => x.id === p.id) + 1) % pages.length] : null;
 
   return (
     <>
       <header className={site.band} data-area="header">
         <div className={`${site.inner} ${site.projectHero}`}>
-          <nav className={cx(site.back, styles.projectBar)}>
+          <nav className={site.back}>
             <button type="button" className={styles.backButton} onClick={onBack}>
-              <Icon name="back" />
-              {siteName || "Home page"}
+              {draft.name || "Home page"}
             </button>
-            <MenuButton
-              label="Options for this project"
-              icon="more"
-              items={() => [
-                { name: "Customize this page", icon: "style", run: onStyle },
-                { name: "Duplicate project", icon: "copy", run: onCopy },
-                { name: p.hidden ? "Show on the site" : "Hide from the site", icon: p.hidden ? "shown" : "hidden", run: () => set({ hidden: !p.hidden }) },
-                { name: "Delete project", icon: "trash", danger: true, run: onRemove },
-              ]}
-            />
           </nav>
+          <div data-fields>
           <h1 className={site.name}>
             <Edit id={`${p.id}-title`} label="Project title" placeholder="Project title" value={p.title} onChange={(title) => set({ title })} />
           </h1>
@@ -1207,10 +1369,12 @@ function ProjectView({
               id={`${p.id}-summary`}
               label="Summary"
               placeholder="Summary"
+              optional
               max={1000}
               value={p.summary}
               onChange={(summary) => set({ summary })}
             />
+          </div>
           </div>
           <EditLinks
             id={`${p.id}-links`}
@@ -1221,7 +1385,7 @@ function ProjectView({
       </header>
       <main className={`${site.inner} ${site.main}`}>
         <div className={site.projectBody}>
-          <div className={site.media}>
+          <div className={cx(site.media, !p.model && !p.images.length && styles.bare)}>
             <EditModel project={p} style={look} onChange={onChange} />
             <EditPhotos
               id={`${p.id}-photos`}
@@ -1230,20 +1394,18 @@ function ProjectView({
             />
           </div>
           <div className={site.words}>
-            <dl className={site.facts} data-area="facts">
-              <div>
-                <dt>Status</dt>
-                <dd className={cx(styles.scope, styles.statusPick)} role="group" aria-label="Status">
-                  <button type="button" aria-pressed={p.inProgress} onClick={() => set({ inProgress: true })}>
+            <dl className={site.facts} data-area="facts" data-fields data-optional={status || p.year || p.role || p.tools ? undefined : ""}>
+              {status && (
+                <div>
+                  <dt>Status</dt>
+                  <dd className={site.status}>
+                    <StatusIcon done={false} />
                     In progress
-                  </button>
-                  <button type="button" aria-pressed={!p.inProgress} onClick={() => set({ inProgress: false })}>
-                    Completed
-                  </button>
-                </dd>
-              </div>
+                  </dd>
+                </div>
+              )}
               {facts.map(([key, label, placeholder]) => (
-                <div key={key}>
+                <div key={key} data-optional={p[key] ? undefined : ""}>
                   <dt>{label}</dt>
                   <dd>
                     <Edit
@@ -1261,6 +1423,15 @@ function ProjectView({
             <EditWriteup main id={`${p.id}-body`} value={p.body} color={look.color} onChange={(body) => set({ body })} />
           </div>
         </div>
+        {next && (
+          <nav className={site.next}>
+            <span>Next project</span>
+            <button type="button" className={styles.nextButton} onClick={() => open(next.id)}>
+              {next.title}
+            </button>
+          </nav>
+        )}
+        {draft.footer && <footer className={site.footer}><Rich text={draft.footer} /></footer>}
       </main>
     </>
   );

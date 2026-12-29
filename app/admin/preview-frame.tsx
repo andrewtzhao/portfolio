@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import type { Site } from "@/lib/types";
 import styles from "./admin.module.css";
 import type { FromPreview, ToPreview } from "./preview/preview";
-import { IconButton, type IconName } from "./ui";
+import { cx, IconButton, InBar, type IconName } from "./ui";
 
 export type Size = "full" | "tablet" | "phone";
 export type Theme = ToPreview["theme"];
@@ -90,7 +90,7 @@ export function PreviewView({ site, view, onView }: { site: Site; view: string; 
   const hasCode = site.code.some((c) => c.on && c.kind === "js" && c.code.trim());
   return (
     <div className={styles.previewView}>
-      <div className={styles.previewBar}>
+      <InBar>
         <PreviewTools size={size} theme={theme} onSize={setSize} onTheme={setTheme} />
         {hasCode && (
           <button
@@ -101,16 +101,14 @@ export function PreviewView({ site, view, onView }: { site: Site; view: string; 
               setRun((n) => n + 1);
             }}
           >
-            <IconPlay again={run > 0} />
+            {run > 0 ? "Run scripts again" : "Run scripts"}
           </button>
         )}
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      </div>
+      </InBar>
+      <p className={cx(styles.error, styles.strip)} role="alert">
+        {error}
+      </p>
       <PreviewFrame site={site} view={view} run={run} theme={theme} size={size} title="Preview" onView={onView} onError={setError} />
     </div>
   );
 }
-
-const IconPlay = ({ again }: { again: boolean }) => <>{again ? "Run my scripts again" : "Run my scripts"}</>;

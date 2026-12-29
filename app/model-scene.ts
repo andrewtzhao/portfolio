@@ -5,6 +5,9 @@ import { toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.j
 import type { Style } from "@/lib/style";
 
 export type Look = Style["modelLook"];
+/** Where to look from: how far around, and how far down from the top. */
+export const ANGLES = { "3D": [0.54, 1.24], Front: [0, Math.PI / 2], Side: [Math.PI / 2, Math.PI / 2], Top: [0, 0.001] } as const;
+export type Angle = keyof typeof ANGLES;
 /** The material name of parts that came without a material of their own. */
 export const PLAIN = "plain";
 
@@ -91,12 +94,21 @@ export async function createScene(canvas: HTMLCanvasElement, data: ArrayBuffer, 
   controls.enableDamping = true;
   controls.autoRotateSpeed = 0.9;
   canvas.style.touchAction = "pan-y";
-  controls.addEventListener("start", () => (still = false));
+  controls.addEventListener("start", () => {
+    still = false;
+    goal = null;
+  });
+  let goal: THREE.Spherical | null = null; // the angle it is turning to
+  const from = new THREE.Spherical();
 
-  const fit = () => {
+  let side = 1; // how much of the width is free, so the sizes fit beside it on a phone
+  const distanceNow = () => {
     const up = THREE.MathUtils.degToRad(camera.fov / 2);
-    const across = Math.atan(Math.tan(up) * camera.aspect);
-    const distance = radius / Math.sin(Math.min(up, across));
+    const across = Math.atan(Math.tan(up) * camera.aspect * side);
+    return radius / Math.sin(Math.min(up, across));
+  };
+  const fit = () => {
+    const distance = distanceNow();
     if (still) camera.position.copy(view).multiplyScalar(distance);
     else camera.position.setLength(distance);
     controls.update();
@@ -128,14 +140,52 @@ export async function createScene(canvas: HTMLCanvasElement, data: ArrayBuffer, 
       camera.position.setFromSpherical(s);
       still = false;
     },
+    /** Turns smoothly to an angle, and undoes any zoom. */
+    lookFrom(angle: Angle, now = false) {
+      const [theta, phi] = ANGLES[angle];
+      controls.autoRotate = false;
+      still = false;
+      goal = new THREE.Spherical(distanceNow(), phi, theta);
+      from.setFromVector3(camera.position);
+      goal.theta += Math.round((from.theta - goal.theta) / (2 * Math.PI)) * 2 * Math.PI; // the short way around
+      if (now) {
+        camera.position.setFromSpherical(goal);
+        controls.target.set(0, 0, 0);
+        goal = null;
+      }
+    },
+    /** Full screen, so scrolling and pinching can zoom. */
+    setFull(on: boolean) {
+      controls.enableZoom = on;
+      controls.enablePan = on;
+      controls.minDistance = on ? distanceNow() * 0.15 : 0;
+      controls.maxDistance = on ? distanceNow() * 2.5 : Infinity;
+      canvas.style.touchAction = on ? "none" : "pan-y";
+      if (!on) {
+        goal = null;
+        controls.target.set(0, 0, 0);
+      }
+    },
     resize(width: number, height: number) {
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
+      side = width < height ? Math.max(0.6, 1 - 84 / width) : 1;
       camera.updateProjectionMatrix();
       fit();
     },
     render(delta?: number) {
+      if (goal) {
+        const k = 1 - Math.exp(-(delta ?? 0.016) * 9);
+        from.setFromVector3(camera.position.clone().sub(controls.target));
+        from.theta += Math.round((goal.theta - from.theta) / (2 * Math.PI)) * 2 * Math.PI;
+        const near = Math.abs(goal.theta - from.theta) + Math.abs(goal.phi - from.phi) + Math.abs(goal.radius - from.radius) < 0.004;
+        const mix = near ? 1 : k;
+        from.set(from.radius + (goal.radius - from.radius) * mix, from.phi + (goal.phi - from.phi) * mix, from.theta + (goal.theta - from.theta) * mix);
+        controls.target.multiplyScalar(1 - mix);
+        camera.position.setFromSpherical(from).add(controls.target);
+        if (near) goal = null;
+      }
       controls.update(delta);
       renderer.render(scene, camera);
     },

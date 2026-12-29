@@ -140,6 +140,8 @@ export type RichProps = {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
+  /** Not on the page while it is empty, until you edit what it belongs to. */
+  optional?: boolean;
   max?: number;
   className?: string;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
@@ -165,6 +167,7 @@ export function RichEdit(props: RichProps) {
     const text = writeRich(runs);
     if (text.length > (latest.current.max ?? 3000)) return draw(parseRich(shown.current));
     box.current!.toggleAttribute("data-empty", !lengthOf(runs));
+    box.current!.toggleAttribute("data-optional", Boolean(props.optional) && !lengthOf(runs));
     shown.current = text;
     latest.current.onChange(text);
   };
@@ -266,6 +269,7 @@ export function RichEdit(props: RichProps) {
       data-rich
       data-placeholder={props.placeholder}
       data-empty={first.current ? undefined : ""}
+      data-optional={props.optional && !first.current ? "" : undefined}
       dangerouslySetInnerHTML={{ __html: first.current }}
       onInput={() => store(fromDom(box.current!))}
       onFocus={props.onFocus}

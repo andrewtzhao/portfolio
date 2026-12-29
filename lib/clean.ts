@@ -1,4 +1,4 @@
-import { sectionOrder } from "./projects";
+import { sectionOrder, TILE_MAX } from "./projects";
 import { cleanLook, cleanStyle } from "./style";
 import type { OwnFont, Project, Section, Site, SiteImage, SiteLink, SiteModel, Snippet } from "./types";
 
@@ -116,6 +116,8 @@ const cleanSections = (value: unknown): Section[] =>
     }))
     .filter((s) => s.title || s.text || s.items.length || s.images.length);
 
+const whole = (v: unknown, max: number) => Math.max(1, Math.min(max, Math.round(Number(v)) || 1));
+
 const cleanLinks = (value: unknown): SiteLink[] =>
   list(value)
     .map((l) => ({ label: text(l.label), url: cleanUrl(l.url) }))
@@ -172,6 +174,9 @@ export function cleanSite(value: unknown): Site {
       .filter((e) => e.role || e.company),
     sections,
     order: sectionOrder({ order, sections }),
+    tiles: list(v.tiles)
+      .map((t) => ({ id: text(t.id), w: whole(t.w, TILE_MAX.w), h: whole(t.h, TILE_MAX.h) }))
+      .filter((t) => t.id),
     resume: { summary: text(resume.summary, 3000), hidden: strings(resume.hidden) },
     code: cleanCode(v.code),
     fonts: cleanFonts(v.fonts),

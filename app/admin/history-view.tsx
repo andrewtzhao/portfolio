@@ -7,7 +7,7 @@ import { getVersions } from "./actions";
 import styles from "./admin.module.css";
 import { findChanges, sayChanges, type Change } from "./changes";
 import { PreviewFrame, PreviewTools, type Size, type Theme } from "./preview-frame";
-import { cx, Icon, IconButton } from "./ui";
+import { cx, Icon, IconButton, InBar } from "./ui";
 
 type Side = "before" | "after" | "both";
 type Entry = { id: string; time: number; before: Site | null; after: Site; changes: Change[] };
@@ -96,7 +96,7 @@ export function HistoryView({
     <button key={e.id} type="button" aria-current={entry?.id === e.id || undefined} onClick={() => open(e.id)}>
       <span className={cx(styles.dot, e.id === "draft" ? styles.dotEdited : live ? styles.dotLive : styles.dotOld)} />
       <span className={styles.entryText}>
-        <strong>{e.id === "draft" ? "Not saved yet" : clock(e.time)}</strong>
+        <strong>{e.id === "draft" ? "Not live yet" : clock(e.time)}</strong>
         <span>{e.changes.length ? sayChanges(e.changes) : e.before ? "No changes" : "First version kept"}</span>
       </span>
       {live && <small>Live</small>}
@@ -141,12 +141,12 @@ export function HistoryView({
             <Icon name="wait" />
           </p>
         )}
-        {versions?.length === 0 && !changes.length && <p className={styles.nothing}>Your saves will show up here.</p>}
+        {versions?.length === 0 && !changes.length && <p className={styles.nothing}>Nothing published yet</p>}
       </aside>
 
       {entry && (
         <div className={styles.compareView}>
-          <div className={styles.previewBar}>
+          <InBar>
             <div className={cx(styles.scope, styles.sides)} role="group" aria-label="What to show">
               {(["before", "after", "both"] as const).map((s) => (
                 <button key={s} type="button" aria-pressed={side === s} disabled={s !== "after" && !entry.before} onClick={() => setSide(s)}>
@@ -155,11 +155,10 @@ export function HistoryView({
               ))}
             </div>
             <PreviewTools size={size} theme={theme} onSize={setSize} onTheme={setTheme} />
-            <span className={styles.push} />
             {entry.id === "draft" ? (
               <button type="button" className={styles.button} onClick={onUndoAll}>
                 <Icon name="undo" />
-                Undo everything
+                Undo all
               </button>
             ) : (
               entry.id !== versions?.[0]?.id && (
@@ -167,17 +166,17 @@ export function HistoryView({
                   type="button"
                   className={styles.button}
                   onClick={() => {
-                    if (changes.length && !confirm("Bring back this version? It replaces your unsaved changes. Undo steps back.")) return;
+                    if (changes.length && !confirm("Bring back this version? It replaces your current changes. Undo steps back.")) return;
                     onRestore(entry.after);
                     open("draft");
                   }}
                 >
                   <Icon name="undo" />
-                  Bring back this version
+                  Restore
                 </button>
               )
             )}
-          </div>
+          </InBar>
           <div className={styles.compareBody}>
             {entry.changes.length > 0 && (
               <ul className={styles.changes} aria-label="What changed">

@@ -59,14 +59,13 @@ export function EditPhotos({
               run: () => patch({ size: value }),
             });
             return (
-              <figure key={image.src} data-item {...itemProps(image.src)} className={cx(photoClass(image), styles.item)}>
+              <figure key={image.src} data-item data-fields {...itemProps(image.src)} className={cx(photoClass(image), styles.item)}>
                 <div className={styles.photoFrame}>
                   {image.video ? (
                     <Video src={image.video} poster={image.src} title={image.caption} />
                   ) : (
                     <img src={image.src} width={image.width} height={image.height} alt="" />
                   )}
-                  {cover && i === 0 && <span className={styles.badge}>Cover</span>}
                   <div className={styles.tools}>
                     {images.length > 1 && (
                       <span className={styles.grip} title="Drag to move" {...handleProps(image.src)}>
@@ -77,9 +76,10 @@ export function EditPhotos({
                       label={`Options for ${image.video ? "video" : "photo"} ${i + 1}`}
                       icon="more"
                       items={() => [
+                        ...(image.caption ? [] : [{ name: "Add a caption", icon: "text" as const, run: () => document.getElementById(`${key}-caption`)?.focus() }]),
                         ...(cover && i > 0 ? [{ name: "Make it the cover", icon: "star" as const, run: () => to(0) }] : []),
-                        ...(i > 0 ? [{ name: "Move earlier", icon: "back" as const, run: () => to(i - 1) }] : []),
-                        ...(i < images.length - 1 ? [{ name: "Move later", icon: "forward" as const, run: () => to(i + 1) }] : []),
+                        ...(i > 0 ? [{ name: "Move earlier", icon: "toLeft" as const, run: () => to(i - 1) }] : []),
+                        ...(i < images.length - 1 ? [{ name: "Move later", icon: "toRight" as const, run: () => to(i + 1) }] : []),
                         size("Automatic", undefined),
                         size("Full width", "wide"),
                         size("Half width", "half"),
@@ -89,7 +89,7 @@ export function EditPhotos({
                   </div>
                 </div>
                 <figcaption>
-                  <RichEdit id={`${key}-caption`} label={`Caption ${i + 1}`} placeholder="Caption" max={1000} value={image.caption} onChange={(caption) => patch({ caption })} />
+                  <RichEdit id={`${key}-caption`} label={`Caption ${i + 1}`} placeholder="Caption" optional max={1000} value={image.caption} onChange={(caption) => patch({ caption })} />
                 </figcaption>
               </figure>
             );
@@ -99,17 +99,20 @@ export function EditPhotos({
       <p className={styles.error} role="alert">
         {error}
       </p>
-      <div className={styles.addMedia}>
-        <FileButton id={`${id}-add`} className={styles.addTile} accept={`${ACCEPT.photo},${ACCEPT.video}`} multiple disabled={busy} onPick={add}>
-          <Icon name={busy ? "wait" : "photo"} />
-          {busy ? (percent ? `Uploading ${percent}%` : "Uploading") : "Add photos or videos"}
-        </FileButton>
-        {link === null ? (
-          <button type="button" className={styles.addTile} disabled={busy} onClick={() => setLink("")}>
-            <Icon name="video" />
-            YouTube or Vimeo
-          </button>
-        ) : (
+      {/* The menus press these. */}
+      <FileButton id={`${id}-add`} className={styles.away} accept={`${ACCEPT.photo},${ACCEPT.video}`} multiple disabled={busy} onPick={add}>
+        Add photos or videos
+      </FileButton>
+      <button type="button" id={`${id}-link`} className={styles.away} disabled={busy} onClick={() => setLink("")}>
+        Add a video link
+      </button>
+      {busy && link === null && (
+        <div className={styles.uploading} role="status">
+          <Icon name="wait" />
+          {percent ? `Uploading ${percent}%` : "Uploading"}
+        </div>
+      )}
+      {link !== null && (
           <form
             className={styles.linkForm}
             onSubmit={(e) => {
@@ -129,8 +132,7 @@ export function EditPhotos({
             </button>
             <IconButton icon="close" label="Cancel" disabled={busy} onClick={() => setLink(null)} />
           </form>
-        )}
-      </div>
+      )}
     </div>
   );
 }

@@ -7,3 +7,4 @@ next-env.d.ts
 .vercel
 .DS_Store
 content/history
+content/draft.json

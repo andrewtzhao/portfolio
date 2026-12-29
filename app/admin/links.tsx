@@ -29,7 +29,7 @@ export function EditLinks({
   const close = () => {
     onChange((now) => now.filter((l) => l.label.trim() || l.url.trim()));
     setPanel("");
-    focus(`${id}-${open}`, `${id}-add`);
+    focus(`${id}-${open}`, "add");
   };
 
   const move = (step: 1 | -1) => {
@@ -54,7 +54,7 @@ export function EditLinks({
 
   return (
     <>
-      <ul className={site.links} data-area="links">
+      {links.length > 0 && <ul className={site.links} data-area="links">
         {links.map((l, i) => (
           <li key={i}>
             <button
@@ -75,24 +75,21 @@ export function EditLinks({
             </button>
           </li>
         ))}
-        <li>
-          <button
-            type="button"
-            id={`${id}-add`}
-            aria-label="Add a link"
-            data-tip="Add a link"
-            className={cx(site.link, styles.adder)}
-            disabled={busy}
-            onClick={() => {
-              onChange((now) => [...now, { label: "", url: "" }]);
-              setPanel(`${id}-${links.length}`);
-              focus(`${id}-${links.length}-label`);
-            }}
-          >
-            <Icon name="plus" />
-          </button>
-        </li>
-      </ul>
+      </ul>}
+      {/* The Add menu presses this. */}
+      <button
+        type="button"
+        id={`${id}-add`}
+        className={styles.away}
+        disabled={busy}
+        onClick={() => {
+          onChange((now) => [...now, { label: "", url: "" }]);
+          setPanel(`${id}-${links.length}`);
+          focus(`${id}-${links.length}-label`);
+        }}
+      >
+        Add a link
+      </button>
 
       {link && (
         <form
@@ -134,9 +131,9 @@ export function EditLinks({
               Use a PDF
             </FileButton>
             <span className={styles.push} />
-            <IconButton icon="back" label="Move link left" disabled={busy || open === 0} onClick={() => move(-1)} />
+            <IconButton icon="toLeft" label="Move link left" disabled={busy || open === 0} onClick={() => move(-1)} />
             <IconButton
-              icon="forward"
+              icon="toRight"
               label="Move link right"
               disabled={busy || open === links.length - 1}
               onClick={() => move(1)}
@@ -148,7 +145,7 @@ export function EditLinks({
               onClick={() => {
                 onChange((now) => now.filter((_, i) => i !== open));
                 setPanel("");
-                focus(`${id}-add`);
+                focus("add");
               }}
             />
           </div>

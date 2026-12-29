@@ -58,6 +58,9 @@ export type Section = {
   hidden: boolean;
 };
 
+/** One tile of the bento grid. `id` is a project, a section or "experience". */
+export type Tile = { id: string; w: number; h: number };
+
 /** Your own code. It runs on the public pages, never in the editor itself. */
 export type Snippet = {
   id: string;
@@ -90,6 +93,8 @@ export type Site = {
   sections: Section[];
   /** "projects", "experience" and section ids, top to bottom. */
   order: string[];
+  /** The home page as a bento grid: what goes where, four columns wide. New things go last. */
+  tiles: Tile[];
   resume: {
     /** Blank uses the intro. */
     summary: string;

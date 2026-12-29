@@ -342,6 +342,13 @@ const OPTIONS: Options = {
       side: ["Beside", draw([box(3, 5, 8, 2.5), box(15, 5, 22, 20, 0.5)])],
     },
   },
+  arrange: {
+    name: "Home page",
+    choices: {
+      sections: ["Sections", draw([box(6, 3, 28, 9), box(6, 15, 28, 3, 0.5), box(6, 21, 28, 3, 0.5)])],
+      bento: ["Bento", draw([box(4, 3, 17, 14), box(23, 3, 13, 6, 0.5), box(23, 11, 13, 16, 0.75), box(4, 19, 8, 8, 0.5), box(14, 19, 7, 8, 0.75)])],
+    },
+  },
   sectionLines: {
     name: "Lines between sections",
     choices: {
@@ -415,7 +422,7 @@ const EXACT: Record<RangeKey, { name: string; unit: string; base: (s: Style) => 
   portrait: { name: "Photo size", unit: "px", base: () => 104 },
   gap: { name: "Space between projects", unit: "px", base: () => 88 },
   logo: { name: "Logo size", unit: "px", base: (s) => ({ small: 36, medium: 48, large: 64 })[s.logoSize] },
-  column: { name: "Page width", unit: "px", base: (s) => ({ narrow: 640, normal: 800, wide: 1120 })[s.width] },
+  column: { name: "Page width", unit: "px", base: (s) => ({ narrow: 640, normal: s.arrange === "bento" ? 1040 : 800, wide: 1120 })[s.width] },
   space: { name: "Spacing", unit: "x", base: (s) => ({ tight: 0.65, normal: 1, airy: 1.5 })[s.spacing] },
   radius: { name: "Corner size", unit: "px", base: (s) => ({ square: 0, soft: 8, round: 18 })[s.corners] },
 };
@@ -455,7 +462,7 @@ const GROUPS: Group[] = [
     main: ["headingFont", "bodyFont", { exact: "text" }, { exact: "name" }, "weight"],
     more: ["headings", { exact: "leading" }, { exact: "tracking" }, "slant", "letterCase"],
   },
-  { id: "layout", icon: "page", name: "Page", on: "both", main: [{ exact: "column" }, { exact: "space" }, "nav"], more: ["sectionLayout", "sectionLines"] },
+  { id: "layout", icon: "page", name: "Page", on: "both", main: ["arrange", { exact: "column" }, { exact: "space" }, "nav"], more: ["sectionLayout", "sectionLines"] },
   { id: "header", icon: "header", name: "Header", on: "both", main: ["header", "align", "links"], more: ["headerSize", "headerLine", "portrait", { exact: "portrait" }, "portraitSide"] },
   {
     id: "projects",
@@ -490,7 +497,9 @@ const AREAS: Record<string, Set> = {
   writing: { name: "Writing", main: ["bodyFont", { exact: "text" }, { exact: "leading" }, "projectLayout"], more: ["headingFont", "headings", { exact: "tracking" }] },
 };
 /** These only do something on the home page. */
-const HOME_ONLY: Row[] = ["sectionLayout", "sectionLines", "portrait", "portraitSide"];
+/** These do nothing on the bento grid. */
+const NOT_BENTO: Row[] = ["layout", "card", "sectionLayout", "sectionLines", "photoShape"];
+const HOME_ONLY: Row[] = ["arrange", "sectionLayout", "sectionLines", "portrait", "portraitSide"];
 
 /** Seldom useful, so these only show once they are in use. */
 const RARE: Row[] = ["pattern", "titleColor", "slant", "letterCase", "photoColor", "logoColor", "jobLines", "headerLine", "sectionLines", "modelBack"];
@@ -592,7 +601,7 @@ export function StylePanel({
   const changed = (key: keyof Style) => (one ? key in own : own[key] !== DEFAULT_STYLE[key]);
 
   const usable = (row: Row) =>
-    !(one && HOME_ONLY.includes(row)) && !(row === "theme" && value.page === "custom") && !(RARE.includes(row) && !changed(row as keyof Style));
+    !(one && HOME_ONLY.includes(row)) && !(value.arrange === "bento" && NOT_BENTO.includes(row)) && !(row === "theme" && value.page === "custom") && !(RARE.includes(row) && !changed(row as keyof Style));
 
   const resetButton = (on: boolean, name: string, onClick: () => void) =>
     on && <IconButton icon="undo" label={`${name}: ${resetName.toLowerCase()}`} data-tip={resetName} onClick={onClick} />;

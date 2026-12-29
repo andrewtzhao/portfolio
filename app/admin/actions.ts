@@ -6,12 +6,12 @@ import { isAdmin, signIn, signOut } from "@/lib/auth";
 import { cleanSite, cleanUrl } from "@/lib/clean";
 import { playerUrl } from "@/lib/embed";
 import { fetchLogo } from "@/lib/logo";
-import { canSave, readVersions, writeSite, writeUpload, type OldSite } from "@/lib/store";
+import { canSave, readVersions, writeDraft, writeSite, writeUpload, type OldSite } from "@/lib/store";
 import type { Site } from "@/lib/types";
 
 type Failed = { ok: false; error: string };
 
-const SIGNED_OUT = "You are signed out. Open /admin in a new tab, sign in, then save again here.";
+const SIGNED_OUT = "You are signed out. Open /admin in a new tab, sign in, then try again here.";
 const NO_STORAGE = "Storage is not set up. Connect a public Blob store in Vercel, then redeploy.";
 
 export async function login(_: string, form: FormData): Promise<string> {
@@ -31,10 +31,25 @@ export async function saveSite(input: Site): Promise<{ ok: true; site: Site } | 
     const site = cleanSite(input);
     await writeSite(site);
     revalidatePath("/", "layout"); // every public page
+    // An older draft is ignored anyway, so this may fail.
+    await writeDraft(null).catch((error) => console.error("Published, but could not remove the draft", error));
     return { ok: true, site };
   } catch (error) {
     console.error(error);
-    return { ok: false, error: "Could not save. Your edits are still here, so try again." };
+    return { ok: false, error: "Could not publish. Your edits are still here, so try again." };
+  }
+}
+
+/** Keeps your edits for later without touching the live site. `null` throws the draft away. */
+export async function saveDraft(input: Site | null): Promise<{ ok: true } | Failed> {
+  if (!(await isAdmin())) return { ok: false, error: SIGNED_OUT };
+  if (!canSave()) return { ok: false, error: NO_STORAGE };
+  try {
+    await writeDraft(input && cleanSite(input));
+    return { ok: true };
+  } catch (error) {
+    console.error(error);
+    return { ok: false, error: "Could not save the draft. Your edits are still here, so try again." };
   }
 }
 

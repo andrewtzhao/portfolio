@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { isAdmin, passwordMissing } from "@/lib/auth";
-import { readSite, usesBlob } from "@/lib/store";
+import { readDraft, readSite, usesBlob } from "@/lib/store";
 import styles from "./admin.module.css";
 import { Editor } from "./editor";
 import { Login } from "./login";
@@ -26,5 +26,6 @@ export default async function Admin() {
     );
   }
   if (!(await isAdmin())) return <Login />;
-  return <Editor initial={await readSite()} direct={usesBlob()} />;
+  const [live, draft] = await Promise.all([readSite(), readDraft()]);
+  return <Editor initial={live} initialDraft={draft} direct={usesBlob()} />;
 }

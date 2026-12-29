@@ -72,6 +72,7 @@ const CHOICES = {
   portrait: ["circle", "match", "square"],
   portraitSide: ["right", "left"],
 
+  arrange: ["sections", "bento"],
   layout: ["big", "feature", "two", "three", "list"],
   photoShape: ["wide", "landscape", "square", "tall"],
   photoFit: ["fill", "fit"],

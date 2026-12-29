@@ -149,9 +149,9 @@ export function Menu({
                 onPointerMove={() => setActive(i)}
                 onClick={() => pick(item)}
               >
-                {item.icon && <Icon name={item.icon} />}
+                {item.checked !== undefined ? <i>{item.checked && <Icon name="check" />}</i> : item.icon && <Icon name={item.icon} />}
                 <span>{item.name}</span>
-                {item.checked ? <Icon name="check" /> : (item.note ?? (query && item.group)) && <small>{item.note ?? item.group}</small>}
+                {(item.note ?? (query && item.group)) && <small>{item.note ?? item.group}</small>}
               </button>,
             ];
           })}

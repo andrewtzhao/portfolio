@@ -38,7 +38,7 @@ ${html}`,
       style={{ height }}
       srcDoc={doc}
       sandbox="allow-scripts"
-      title="Interactive demo"
+      title="Custom HTML"
       loading="lazy"
     />
   );

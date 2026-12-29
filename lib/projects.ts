@@ -1,4 +1,4 @@
-import type { Project, Site } from "./types";
+import type { Project, Site, Tile } from "./types";
 
 /** Page addresses come from the title: "Solar Car" lives at /projects/solar-car. */
 export function withSlugs(projects: Project[]): (Project & { slug: string })[] {
@@ -39,6 +39,19 @@ export function sectionOrder({ order, sections }: Pick<Site, "order" | "sections
   const known = ["projects", "experience", ...sections.map((s) => s.id)];
   const kept = [...new Set(order)].filter((id) => known.includes(id));
   return [...kept, ...known.filter((id) => !kept.includes(id))];
+}
+
+export const TILE_MAX = { w: 4, h: 6 };
+
+/** Every tile of the bento grid, in order. Anything that has no size yet goes last. */
+export function homeTiles(s: Pick<Site, "tiles" | "order" | "sections" | "projects">): Tile[] {
+  const all = sectionOrder(s).flatMap((id): Tile[] => {
+    if (id === "projects") return s.projects.map((p) => ({ id: p.id, w: p.size === "wide" ? 4 : 2, h: 2 }));
+    const kind = s.sections.find((x) => x.id === id)?.kind;
+    return [{ id, w: kind === "numbers" || kind === "photos" ? 4 : 2, h: kind === "numbers" ? 1 : 2 }];
+  });
+  const kept = s.tiles.filter((t, i) => all.some((x) => x.id === t.id) && s.tiles.findIndex((x) => x.id === t.id) === i);
+  return [...kept, ...all.filter((x) => !kept.some((t) => t.id === x.id))];
 }
 
 /** What visitors get to see. */

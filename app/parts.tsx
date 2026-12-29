@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { isVideoFile } from "@/lib/embed";
 import { plainText } from "@/lib/rich";
 import type { SiteImage, SiteLink } from "@/lib/types";
@@ -135,3 +136,6 @@ export function StatusIcon({ done }: { done: boolean }) {
     </svg>
   );
 }
+
+/** How many columns and rows a bento tile takes up. */
+export const tileSpan = ({ w, h }: { w: number; h: number }) => ({ "--w": w, "--h": h }) as CSSProperties;

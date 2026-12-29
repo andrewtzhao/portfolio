@@ -4,6 +4,7 @@ import { withLook } from "@/lib/style";
 import type { Project, Site } from "@/lib/types";
 import { ModelViewer } from "./model-viewer";
 import { Links, Photos, StatusIcon } from "./parts";
+import { PhotoViewer } from "./photo-viewer";
 import { Shell } from "./shell";
 import styles from "./site.module.css";
 import { Rich, Writeup } from "./writeup";
@@ -83,6 +84,7 @@ export function ProjectPage({ site, project, run }: { site: Site; project: Proje
             <Link href={`/projects/${next.slug}`}>{next.title}</Link>
           </nav>
         )}
+        <PhotoViewer />
         {site.footer && <footer className={styles.footer}><Rich text={site.footer} /></footer>}
       </main>
     </Shell>

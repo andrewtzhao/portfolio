@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { hasPage, projectGroups, sectionOrder, withSlugs } from "@/lib/projects";
-import type { Section, Site } from "@/lib/types";
-import { Cover, Links, Logo, Photos, StatusIcon, Tools } from "./parts";
+import { hasPage, homeTiles, projectGroups, sectionOrder, withSlugs } from "@/lib/projects";
+import type { Project, Section, Site } from "@/lib/types";
+import { Cover, Links, Logo, Photos, StatusIcon, tileSpan, Tools } from "./parts";
 import { Shell } from "./shell";
 import styles from "./site.module.css";
 import { Blocks, Rich, Writeup } from "./writeup";
@@ -9,6 +9,7 @@ import { Blocks, Rich, Writeup } from "./writeup";
 /** The home page. The editor's preview draws it too, without your scripts unless `run` is on. */
 export function HomePage({ site, run }: { site: Site; run?: boolean }) {
   const { name, intro, photo } = site;
+  const bento = site.style.arrange === "bento";
   return (
     <Shell site={site} page="home" run={run}>
       <header className={styles.band} data-part="header">
@@ -24,8 +25,8 @@ export function HomePage({ site, run }: { site: Site; run?: boolean }) {
         </div>
       </header>
 
-      <main className={`${styles.inner} ${styles.main} ${styles.sections}`}>
-        {sectionOrder(site).map((id) => {
+      <main className={`${styles.inner} ${styles.main} ${bento ? styles.bento : styles.sections}`}>
+        {bento ? <Bento site={site} /> : sectionOrder(site).map((id) => {
           if (id === "projects") return <Projects key={id} site={site} />;
           if (id === "experience") return <Experience key={id} site={site} />;
           const section = site.sections.find((s) => s.id === id);
@@ -53,49 +54,68 @@ function Projects({ site }: { site: Site }) {
               </h2>
             )}
             <div className={styles.projects}>
-            {group.projects.map((p, i) => {
-              const cover = p.images[0];
-              const label = p.inProgress && site.style.status === "label";
-              const content = (
-                <>
-                  {cover && (
-                    <span className={styles.cover} data-part="cover">
-                      <Cover image={cover} play={site.style.coverVideo} eager={g === 0 && i === 0} />
-                      {p.model && <span className={styles.has3d}>3D</span>}
-                    </span>
-                  )}
-                  <span className={styles.info}>
-                    <span className={styles.row}>
-                      <h3 className={styles.title}>{p.title}</h3>
-                      {(p.year || label) && (
-                        <span className={styles.date}>
-                          {label && <span className={styles.status}><StatusIcon done={false} />In progress</span>}
-                          {p.year}
-                        </span>
-                      )}
-                    </span>
-                    {p.summary && <span className={styles.text}><Rich text={p.summary} flat={hasPage(p)} /></span>}
-                    {site.style.tools === "show" && <Tools tools={p.tools} />}
-                  </span>
-                </>
-              );
-              const shared = { className: styles.project, "data-size": p.size || undefined, "data-part": "project", "data-id": p.id };
-              return hasPage(p) ? (
-                <Link key={p.id} href={`/projects/${p.slug}`} {...shared}>
-                  {content}
-                </Link>
-              ) : (
-                <div key={p.id} {...shared}>
-                  {content}
-                </div>
-              );
-            })}
-          </div>
+              {group.projects.map((p, i) => (
+                <Card key={p.id} project={p} style={site.style} label={p.inProgress && site.style.status === "label"} eager={g === 0 && i === 0} />
+              ))}
+            </div>
           </div>
         );
       })}
     </section>
   );
+}
+
+function Card({ project: p, style, label, eager }: { project: Project & { slug: string }; style: Site["style"]; label: boolean; eager: boolean }) {
+  const cover = p.images[0];
+  const content = (
+    <>
+      {cover && (
+        <span className={styles.cover} data-part="cover">
+          <Cover image={cover} play={style.coverVideo} eager={eager} />
+          {p.model && <span className={styles.has3d}>3D</span>}
+        </span>
+      )}
+      <span className={styles.info}>
+        <span className={styles.row}>
+          <h3 className={styles.title}>{p.title}</h3>
+          {(p.year || label) && (
+            <span className={styles.date}>
+              {label && <span className={styles.status}><StatusIcon done={false} />In progress</span>}
+              {p.year}
+            </span>
+          )}
+        </span>
+        {p.summary && <span className={styles.text}><Rich text={p.summary} flat={hasPage(p)} /></span>}
+        {style.tools === "show" && <Tools tools={p.tools} />}
+      </span>
+    </>
+  );
+  const shared = { className: styles.project, "data-size": p.size || undefined, "data-part": "project", "data-id": p.id };
+  return hasPage(p) ? (
+    <Link href={`/projects/${p.slug}`} {...shared}>
+      {content}
+    </Link>
+  ) : (
+    <div {...shared}>{content}</div>
+  );
+}
+
+/** Everything on one grid, the way it was arranged in the editor. */
+function Bento({ site }: { site: Site }) {
+  const projects = withSlugs(site.projects);
+  const tiles = homeTiles(site).filter((t) => t.id !== "experience" || site.experience.length);
+  const first = tiles.find((t) => projects.some((p) => p.id === t.id));
+  return tiles.map((t, i) => {
+    const project = projects.find((p) => p.id === t.id);
+    const section = site.sections.find((s) => s.id === t.id);
+    return (
+      <div key={t.id} id={t === first ? "projects" : undefined} className={styles.tile} style={tileSpan(t)} data-h={t.h} data-part="tile">
+        {project && <Card project={project} style={site.style} label={project.inProgress && site.style.status !== "hide"} eager={i < 2} />}
+        {section && <Extra section={section} style={site.style} />}
+        {t.id === "experience" && <Experience site={site} />}
+      </div>
+    );
+  });
 }
 
 function Experience({ site }: { site: Site }) {

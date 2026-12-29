@@ -29,27 +29,28 @@ Local edits are saved to `content/site.json` and `public/uploads`.
 
 ## Edit it
 
-The editor looks like the site. Click any text, photo, link or logo to change it, then press Save.
+The editor looks like the site. Click any text, photo, link or logo to change it, then press **Publish**. **Save draft** (Cmd+S) keeps your edits without changing the live site.
 
-- **Add** puts in a project, a job, a section, or, on a project page, any kind of block: text, lists, photos, video, audio, PDFs, 3D models, before and after sliders, equations, code, buttons or another website. You can also drop files onto the page, or type `/` in the writing.
+- **+** adds a project, a job, a section, or, on a project page, any kind of block: text, lists, photos, video, audio, PDFs, 3D models, before and after sliders, equations, code, buttons or another website. Everything else about an item is in its **…** menu. You can also drop files onto the page, or type `/` in the writing.
 - **Text:** select it for bold, italic, underline, highlight, color, links and code. Cmd+B, Cmd+I, Cmd+U and Cmd+K work too.
+- **Bento:** in Customize > Page, switch the home page to Bento, then drag tiles around and pull a corner to resize them.
 - **Customize** has colors, fonts, sizes and layouts. Click a part of the page to see only its settings, or search for one. Open a project first to give that project its own look. You can upload your own fonts here.
 - **Preview** shows the page as visitors see it, on a computer, tablet or phone, in light or dark.
-- **The dot by Save** is green when everything is live and amber when you have changes. Click it for your versions: see before and after on the real page, undo one change, or bring back an older version.
+- **The dot by Publish** is green when everything is live and amber when you have changes. Click it for your versions: see before and after on the real page, undo one change, or bring back an older version.
 - **Resume:** `/resume` is made from the same content, in a LaTeX style. The Resume tab picks what goes on it.
 - **Code** has ready-made scrolling animations and effects with sliders, and room for your own JavaScript, CSS and HTML. **Copy for AI** copies the page and your script, so an AI can write code that fits. **Add code > Paste from an AI** takes its answer.
-- **The menu (three dots)** finds anything (Cmd+K), and downloads or opens a copy of the whole site.
+- **The menu (three dots)** finds anything (Cmd+K), and downloads or opens a copy of the whole site, and can start you from scratch.
 
-On the live site, go to `yourdomain.com/admin`, sign in, edit, and press Save. The site updates without a redeploy.
+On the live site, go to `yourdomain.com/admin`, sign in, edit, and press Publish. The site updates without a redeploy.
 
 ## Good to know
 
-- The first save on Vercel copies everything into Blob. After that the live site reads from Blob, so later changes to `content/site.json` won't show up there.
-- The last 20 saves are kept in the Blob store under `content/`. The editor can open any of them.
-- Everything you save is public, including older versions, hidden entries and photos you removed.
+- The first time you publish on Vercel, it copies everything into Blob. After that the live site reads from Blob, so later changes to `content/site.json` won't show up there.
+- The last 20 published versions are kept in the Blob store under `content/`. The editor can open any of them.
+- Everything you publish is public, including older versions, hidden entries and photos you removed. A draft is stored at a long random address in the same public store, so keep secrets out of it.
 - A project's address comes from its title, so renaming a project changes its link.
 - Everything in there now is sample text and sample drawings. Replace it before you share the site.
 - Style settings are listed in `lib/style.ts`, and `app/site.module.css` turns them into the design.
 - Only add fonts whose license allows web use. Trial fonts usually do not.
 - Uploads can be up to 200 MB each. Put long videos on YouTube or Vimeo and paste the link.
-- Interactive demos run in a sandboxed frame. Code from the Code tab runs in the page itself, so only paste code you trust.
+- Custom HTML blocks run in a sandboxed frame. Code from the Code tab runs in the page itself, so only paste code you trust.

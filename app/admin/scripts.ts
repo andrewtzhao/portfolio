@@ -106,20 +106,6 @@ const watch = new IntersectionObserver((entries) => entries.forEach((e) => {
 }));
 if (!calm) page.querySelectorAll("[data-part=number]").forEach((el) => watch.observe(el));
 signal.addEventListener("abort", () => watch.disconnect());`, { where: "home", words: "stats counter" }),
-  js(MOVE, "zoom", "Click photos to enlarge", `
-const dialog = document.createElement("dialog");
-dialog.style.cssText = "margin:auto;padding:0;border:0;background:none;max-width:94vw;max-height:94vh;overflow:hidden";
-dialog.innerHTML = '<img alt="" style="display:block;max-width:94vw;max-height:94vh;border-radius:8px;cursor:zoom-out">';
-page.append(dialog);
-dialog.onclick = () => dialog.close();
-page.querySelectorAll("[data-part=photos] img, [data-part=writing] figure > img").forEach((img) => {
-  img.style.cursor = "zoom-in";
-  img.addEventListener("click", () => {
-    dialog.firstChild.src = img.src;
-    dialog.showModal();
-    if (!calm) dialog.animate([{ opacity: 0, scale: 0.97 }, { opacity: 1, scale: 1 }], { duration: 180, easing: "ease-out" });
-  }, { signal });
-});`, { where: "projects", words: "lightbox zoom" }),
   js(MOVE, "search", "Command menu (Cmd+K)", `
 // Press Cmd+K or Ctrl+K to jump anywhere
 const links = [

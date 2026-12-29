@@ -39,8 +39,8 @@ export function MoveTools({ id, name, first, last, onMove, onRemove, onCopy, han
           ...(first && last
             ? []
             : [
-                { name: "Move earlier", icon: vertical ? ("up" as const) : ("back" as const), disabled: first, run: () => onMove(-1) },
-                { name: "Move later", icon: vertical ? ("down" as const) : ("forward" as const), disabled: last, run: () => onMove(1) },
+                { name: "Move earlier", icon: vertical ? ("toUp" as const) : ("toLeft" as const), disabled: first, run: () => onMove(-1) },
+                { name: "Move later", icon: vertical ? ("toDown" as const) : ("toRight" as const), disabled: last, run: () => onMove(1) },
               ]),
           { name: "Duplicate", icon: "copy", run: onCopy },
           ...(onHide ? [{ name: hidden ? "Show on the site" : "Hide from the site", icon: hidden ? ("shown" as const) : ("hidden" as const), run: () => onHide(!hidden) }] : []),

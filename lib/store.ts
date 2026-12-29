@@ -13,7 +13,9 @@ import type { Site } from "./types";
 // means the last few versions are kept as backups.
 const LOCAL_FILE = path.join(process.cwd(), "content", "site.json");
 const LOCAL_HISTORY = path.join(process.cwd(), "content", "history");
+const LOCAL_DRAFT = path.join(process.cwd(), "content", "draft.json");
 const PREFIX = "content/site-";
+const DRAFT = "content/draft-";
 const KEEP = 20;
 
 const hasBlob = () => Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
@@ -87,6 +89,33 @@ export async function writeSite(site: Site): Promise<void> {
   } catch (error) {
     console.error("Saved, but could not remove old versions", error);
   }
+}
+
+/** The time in a saved file's name. */
+const timeOf = (b?: ListBlobResultBlob) => Number(b?.pathname.match(/-(\d+)/)?.[1] ?? 0);
+
+/** What was saved for later, unless something newer went live since. */
+export async function readDraft(): Promise<Site | null> {
+  if (!hasBlob()) {
+    const json = await readFile(LOCAL_DRAFT, "utf8").catch(() => "");
+    return json ? cleanSite(JSON.parse(json)) : null;
+  }
+  const [{ blobs }, [live]] = await Promise.all([list({ prefix: DRAFT }), versions()]);
+  const [latest] = blobs.sort((a, b) => timeOf(b) - timeOf(a));
+  if (!latest || timeOf(latest) < timeOf(live)) return null;
+  const res = await fetch(latest.url);
+  if (!res.ok) throw new Error(`Could not read the draft (${res.status})`);
+  return cleanSite(await res.json());
+}
+
+/** Keeps one draft. `null` throws it away. The live site never reads it. */
+export async function writeDraft(site: Site | null): Promise<void> {
+  const json = JSON.stringify(site, null, 2) + "\n";
+  if (!hasBlob()) return site ? writeFile(LOCAL_DRAFT, json) : rm(LOCAL_DRAFT, { force: true });
+  const { blobs } = await list({ prefix: DRAFT });
+  // The new one is safe before the old one goes. The random part keeps its address unguessable.
+  if (site) await put(`${DRAFT}${Date.now()}.json`, json, { access: "public", addRandomSuffix: true, contentType: "application/json" });
+  if (blobs.length) await del(blobs.map((b) => b.url));
 }
 
 /** The site without anything marked as hidden. */

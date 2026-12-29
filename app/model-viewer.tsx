@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { SiteModel } from "@/lib/types";
-import type { Look, ModelScene } from "./model-scene";
+import type { Angle, Look, ModelScene } from "./model-scene";
 import styles from "./site.module.css";
+import { ViewIcon } from "./view-icon";
 
 const LOOKS: Look[] = ["drawing", "solid", "xray"];
+const VIEWS: Angle[] = ["3D", "Front", "Side", "Top"];
 const LOOK_NAMES = { drawing: "Drawing", solid: "Solid", xray: "X-ray" };
 
 const show = (n: number) => String(+n.toFixed(n >= 100 ? 0 : n >= 10 ? 1 : 2));
@@ -30,6 +32,8 @@ export function ModelViewer(props: {
   const [look, setLook] = useState(props.look);
   const [sizes, setSizes] = useState(props.sizes);
   const [apart, setApart] = useState(0);
+  const [full, setFull] = useState(false);
+  const [turning, setTurning] = useState(false);
 
   useEffect(() => setLook(props.look), [props.look]);
   useEffect(() => setSizes(props.sizes), [props.sizes]);
@@ -56,7 +60,11 @@ export function ModelViewer(props: {
       if (gone) return made.dispose();
       scene.current = made;
       made.controls.autoRotate = spin && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-      made.controls.addEventListener("start", () => (made.controls.autoRotate = false));
+      made.controls.addEventListener("start", () => {
+        made.controls.autoRotate = false;
+        setTurning(true);
+      });
+      made.controls.addEventListener("end", () => setTurning(false));
 
       const tick = (now: number) => {
         frame = 0;
@@ -117,6 +125,34 @@ export function ModelViewer(props: {
     };
   }, [src, spin]);
 
+  // Full screen moves this same box above the page, so the model does not load twice.
+  useEffect(() => {
+    const area = box.current;
+    if (!full || !area) return;
+    const page = document.documentElement;
+    const before = page.style.overflow;
+    area.popover = "manual";
+    area.showPopover();
+    area.focus({ preventScroll: true });
+    page.style.overflow = "hidden";
+    scene.current?.setFull(true);
+    draw.current();
+    const outside = (e: FocusEvent) => {
+      if (!area.contains(e.target as Node)) area.focus({ preventScroll: true });
+    };
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("focusin", outside);
+      page.style.overflow = before;
+      if (area.isConnected) area.hidePopover();
+      area.popover = null;
+      scene.current?.setFull(false);
+      scene.current?.lookFrom("3D", true);
+      setApart(0);
+      draw.current();
+    };
+  }, [full]);
+
   // Your own scripts can turn it: el.dispatchEvent(new CustomEvent("model-set", { detail: { turn, apart } }))
   const figure = useRef<HTMLElement>(null);
   const turned = useRef(0);
@@ -149,43 +185,65 @@ export function ModelViewer(props: {
   if (failed) return <p className={styles.modelNote}>The 3D model could not load in this browser.</p>;
   return (
     <figure ref={figure} className={styles.model} data-ready={ready || undefined} data-part="model">
-      <div
-        ref={box}
-        className={styles.modelBox}
-        tabIndex={0}
-        role="application"
-        aria-label={`3D model of ${props.title}. Drag it, or use the arrow keys, to turn it.`}
-        onKeyDown={(e) => {
-          const turn = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
-          if (!turn || !scene.current) return;
-          e.preventDefault();
-          scene.current.controls.autoRotate = false;
-          scene.current.turn(turn[0], turn[1]);
-          draw.current();
-        }}
-      >
-        <canvas ref={canvas} />
-        {sizes && apart === 0 &&
-          values.map((v, i) => (
-            <span key={i} ref={(el) => void (labels.current[i] = el)} className={styles.modelSize}>
-              {show(v)} {props.unit}
-            </span>
-          ))}
-      </div>
-      <div className={styles.modelTools}>
-        {parts > 1 && (
-          <label>
-            Take apart
-            <input type="range" min={0} max={1} step={0.01} value={apart} onChange={(e) => setApart(Number(e.target.value))} />
-          </label>
-        )}
-        <span />
-        <button type="button" aria-pressed={sizes} onClick={() => setSizes(!sizes)}>
-          Sizes
-        </button>
-        <button type="button" onClick={() => setLook(LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length])}>
-          {LOOK_NAMES[look]}
-        </button>
+      <div className={styles.modelBox}>
+        <div
+          ref={box}
+          className={styles.modelStage}
+          data-full={full || undefined}
+          data-turning={turning || undefined}
+          tabIndex={0}
+          role={full ? "dialog" : "application"}
+          aria-modal={full || undefined}
+          aria-label={`3D model of ${props.title}. Drag it, or use the arrow keys, to turn it.`}
+          onKeyDown={(e) => {
+            if (full && e.key === "Escape") return setFull(false);
+            if (e.target !== e.currentTarget) return;
+            const turn = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
+            if (!turn || !scene.current) return;
+            e.preventDefault();
+            scene.current.controls.autoRotate = false;
+            scene.current.turn(turn[0], turn[1]);
+            draw.current();
+          }}
+        >
+          <canvas ref={canvas} />
+          {sizes && apart === 0 &&
+            values.map((v, i) => (
+              <span key={i} ref={(el) => void (labels.current[i] = el)} className={styles.modelSize}>
+                {show(v)} {props.unit}
+              </span>
+            ))}
+          {ready && (
+            <button type="button" className={`${styles.viewButton} ${full ? styles.viewClose : styles.viewOpen}`} aria-label={full ? "Close" : "Full screen"} title={full ? undefined : "Full screen"} onClick={() => setFull(!full)}>
+              <ViewIcon name={full ? "close" : "expand"} />
+            </button>
+          )}
+          {full && (
+            <div className={styles.modelTools}>
+              {parts > 1 && <input type="range" aria-label="Take apart" title="Take apart" min={0} max={1} step={0.01} value={apart} onChange={(e) => setApart(Number(e.target.value))} />}
+              <div>
+                {VIEWS.map((angle) => (
+                  <button
+                    key={angle}
+                    type="button"
+                    onClick={() => {
+                      scene.current?.lookFrom(angle);
+                      draw.current();
+                    }}
+                  >
+                    {angle}
+                  </button>
+                ))}
+                <button type="button" aria-label="Sizes" title="Sizes" aria-pressed={sizes} onClick={() => setSizes(!sizes)}>
+                  <ViewIcon name="sizes" />
+                </button>
+                <button type="button" aria-label={`Look: ${LOOK_NAMES[look]}`} title={LOOK_NAMES[look]} onClick={() => setLook(LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length])}>
+                  <ViewIcon name="look" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </figure>
   );

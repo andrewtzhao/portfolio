@@ -10,7 +10,7 @@ import { copyPage, readAnswer } from "./copy-ai";
 import { MenuButton, type MenuItem } from "./menu";
 import { PreviewFrame, PreviewTools, type Size, type Theme } from "./preview-frame";
 import { READY, readKnobs, setKnob } from "./scripts";
-import { cx, Icon, IconButton, moveTo, useUi, type IconName } from "./ui";
+import { cx, Icon, IconButton, InBar, moveTo, useUi, type IconName } from "./ui";
 
 type EditSite = (change: (now: Site) => Site) => void;
 
@@ -107,10 +107,7 @@ export function CodeView({ draft, edit, picked, onPick }: { draft: Site; edit: E
 
   return (
     <main className={styles.codeView}>
-      <aside className={styles.codeList} aria-label="Your code">
-        <div className={styles.codeListHead}>
-          <MenuButton id="add-code" label="Add code" text="Add" icon="plus" search="Find an animation or effect" wide items={() => codeItems((s) => void run([...code, ...add([s])]), () => paste())} />
-        </div>
+      <aside className={styles.codeList} aria-label="Your code" hidden={!code.length}>
         <ul>
           {code.map((s) => (
             <li key={s.id} data-on={s.id === now?.id || undefined}>
@@ -153,6 +150,7 @@ export function CodeView({ draft, edit, picked, onPick }: { draft: Site; edit: E
                   </option>
                 ))}
               </select>
+              <IconButton icon="ai" label="Copy for AI" onClick={() => copy(now)} />
               <MenuButton
                 label={`Options for ${now.name}`}
                 icon="more"
@@ -161,8 +159,8 @@ export function CodeView({ draft, edit, picked, onPick }: { draft: Site; edit: E
                   return [
                     { name: "Replace with copied code", icon: "ai", run: () => paste(now) },
                     { name: "Duplicate", icon: "copy", run: () => void add([{ name: `${now.name} copy`, kind: now.kind, where: now.where, code: now.code }]) },
-                    { name: "Run earlier", icon: "up", disabled: i === 0, run: () => change((all) => moveTo(all, (s) => s.id, now.id, code[i - 1].id)) },
-                    { name: "Run later", icon: "down", disabled: i === code.length - 1, run: () => change((all) => moveTo(all, (s) => s.id, now.id, code[i + 1].id)) },
+                    { name: "Run earlier", icon: "toUp", disabled: i === 0, run: () => change((all) => moveTo(all, (s) => s.id, now.id, code[i - 1].id)) },
+                    { name: "Run later", icon: "toDown", disabled: i === code.length - 1, run: () => change((all) => moveTo(all, (s) => s.id, now.id, code[i + 1].id)) },
                     {
                       name: "Delete",
                       icon: "trash",
@@ -208,20 +206,19 @@ export function CodeView({ draft, edit, picked, onPick }: { draft: Site; edit: E
           </>
         ) : (
           <div className={styles.codeEmpty}>
-            <MenuButton label="Add code" text="Add" icon="plus" search="Find an animation or effect" wide items={() => codeItems((s) => void run([...code, ...add([s])]), () => paste())} />
+            <MenuButton label="Add code" text="Add code" icon="plus" search="Find an animation or effect" wide items={() => codeItems((s) => void run([...code, ...add([s])]), () => paste())} />
           </div>
         )}
-        <div className={styles.codeFoot}>
-          <button type="button" className={styles.button} onClick={() => copy(now)}>
-            <Icon name="ai" />
-            Copy for AI
-          </button>
-          <p role="status">{note}</p>
-        </div>
+        {note && (
+          <p className={styles.strip} role="status">
+            {note}
+          </p>
+        )}
       </section>
 
       <section className={styles.codePreview} aria-label="Preview">
-        <div className={styles.previewBar}>
+        <InBar>
+          <MenuButton id="add-code" label="Add code" icon="plus" search="Find an animation or effect" wide items={() => codeItems((s) => void run([...code, ...add([s])]), () => paste())} />
           <button type="button" className={cx(styles.button, stale && styles.stale)} disabled={Boolean(problem)} onClick={() => run()}>
             <Icon name="play" />
             Run
@@ -235,10 +232,9 @@ export function CodeView({ draft, edit, picked, onPick }: { draft: Site; edit: E
             ))}
             <option value="resume">Resume</option>
           </select>
-          <span className={styles.push} />
           <PreviewTools size={size} theme={theme} onSize={setSize} onTheme={setTheme} />
-        </div>
-        <p className={styles.error} role="alert">
+        </InBar>
+        <p className={cx(styles.error, styles.strip)} role="alert">
           {error}
         </p>
         <PreviewFrame site={shown} view={view} run={ran.count} theme={theme} size={size} title="Preview" onView={setPage} onError={setError} />
