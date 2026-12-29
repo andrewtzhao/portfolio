@@ -35,26 +35,27 @@ export function fontStyle(id: FontId): CSSProperties {
 
 /** Every setting and what it can be. The first value is the default. */
 const CHOICES = {
-  header: ["mat", "dots", "stripes", "fade", "solid", "photo", "plain"],
+  header: ["plain", "solid", "photo"],
   align: ["left", "center"],
   headerSize: ["normal", "compact", "tall"],
-  portrait: ["match", "circle", "square"],
-  links: ["outline", "solid", "text", "icons"],
+  portrait: ["circle", "match", "square"],
+  links: ["text", "outline", "solid", "icons"],
 
   headingFont: FONT_IDS,
   bodyFont: FONT_IDS,
-  nameSize: ["large", "small", "medium", "huge"],
-  weight: ["bold", "light", "medium", "black"],
+  nameSize: ["small", "medium", "large", "huge"],
+  headings: ["quiet", "loud"],
+  weight: ["medium", "light", "bold", "black"],
   textSize: ["medium", "small", "large"],
 
-  layout: ["feature", "two", "three", "big", "list"],
+  layout: ["big", "feature", "two", "three", "list"],
   photoShape: ["wide", "landscape", "square", "tall"],
   card: ["plain", "outline", "filled"],
   hover: ["zoom", "none", "lift"],
   tools: ["hide", "show"],
 
   jobs: ["list", "cards", "timeline"],
-  logoSize: ["medium", "small", "large"],
+  logoSize: ["small", "medium", "large"],
 
   order: ["projects", "experience"],
   page: ["plain", "tint", "custom"],
@@ -64,8 +65,12 @@ const CHOICES = {
   width: ["normal", "narrow", "wide"],
 } as const;
 
+/** Raise this to put every saved site back on the defaults. */
+const VERSION = 2;
+
 type Choices = typeof CHOICES;
 export type Style = { [K in keyof Choices]: Choices[K][number] } & {
+  version: number;
   /** "#rrggbb" */
   color: string;
   /** "#rrggbb", used when `page` is "custom". */
@@ -73,13 +78,13 @@ export type Style = { [K in keyof Choices]: Choices[K][number] } & {
 };
 
 export const COLORS = [
+  { name: "Gray", value: "#33393f" },
   { name: "Green", value: "#1d5b49" },
   { name: "Blue", value: "#1c4f9c" },
   { name: "Purple", value: "#5b3a8e" },
   { name: "Berry", value: "#99264d" },
   { name: "Orange", value: "#d9591c" },
   { name: "Yellow", value: "#f4c22b" },
-  { name: "Gray", value: "#33393f" },
 ];
 
 const hex = (value: unknown, backup: string) => {
@@ -89,58 +94,21 @@ const hex = (value: unknown, backup: string) => {
 
 /** Fills in anything missing or unknown, so older saved sites keep working. */
 export function cleanStyle(value: unknown): Style {
-  const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const given = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const v = given.version === VERSION ? given : {};
   const picked = Object.entries(CHOICES).map(([key, options]) => [
     key,
     (options as readonly unknown[]).includes(v[key]) ? v[key] : options[0],
   ]);
   return {
     ...Object.fromEntries(picked),
+    version: VERSION,
     color: hex(v.color, COLORS[0].value),
     pageColor: hex(v.pageColor, "#eef2f6"),
   } as Style;
 }
 
 export const DEFAULT_STYLE = cleanStyle(null);
-
-/** Complete styles to start from. Each one replaces every setting. */
-export const LOOKS: { name: string; style: Partial<Style> }[] = [
-  { name: "Workbench", style: {} },
-  {
-    name: "Blueprint",
-    style: { color: "#1c4f9c", headingFont: "jetbrains", nameSize: "medium", corners: "square", card: "outline", layout: "two" },
-  },
-  {
-    name: "Billboard",
-    style: {
-      color: "#d9591c", header: "solid", headerSize: "tall", headingFont: "archivo-wide", nameSize: "huge", weight: "black",
-      corners: "square", links: "solid", layout: "big",
-    },
-  },
-  {
-    name: "Night shift",
-    style: { color: "#5b3a8e", header: "fade", headingFont: "geist", bodyFont: "geist", theme: "dark", card: "filled", jobs: "cards", hover: "lift", layout: "two" },
-  },
-  {
-    name: "Gallery",
-    style: {
-      color: "#33393f", header: "plain", weight: "medium", nameSize: "medium", links: "text", layout: "three", photoShape: "square",
-      corners: "square", width: "wide",
-    },
-  },
-  {
-    name: "Field notes",
-    style: { color: "#1d5b49", header: "dots", headingFont: "literata", bodyFont: "literata", weight: "medium", page: "tint", layout: "list", jobs: "timeline", width: "narrow" },
-  },
-  {
-    name: "Sunny",
-    style: { color: "#f4c22b", header: "stripes", align: "center", headingFont: "bricolage", bodyFont: "figtree", corners: "round", page: "tint", card: "filled", links: "solid", portrait: "circle", hover: "lift", layout: "two" },
-  },
-  {
-    name: "Poster",
-    style: { color: "#99264d", header: "solid", headingFont: "fraunces", weight: "black", nameSize: "huge", bodyFont: "instrument", links: "icons", spacing: "airy", photoShape: "landscape" },
-  },
-];
 
 function brightness(color: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {

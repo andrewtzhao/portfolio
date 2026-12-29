@@ -50,12 +50,38 @@ const PATHS = {
   edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
   close: "M6 6l12 12M18 6L6 18",
   style: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  undo: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
+  view: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+  leave: "M14 4H5v16h9M10 12h11M17 8l4 4-4 4",
+  upload: "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4",
+  file: "M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5",
+  find: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M4 11h14M11 4c-4 4-4 10 0 14M11 4c4 4 4 10 0 14",
+  wait: "M12 3a9 9 0 1 0 9 9",
+  color: "M12 3s7 7 7 11.5a7 7 0 0 1-14 0C5 10 12 3 12 3z",
+  text: "M5 6V4h14v2M12 4v16M9 20h6",
+  heading: "M6 4v16M18 4v16M6 12h12",
+  paragraph: "M4 6h16M4 10h16M4 14h16M4 18h9",
+  bullet: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
+  outline: "M4 5h8M7 10h13M7 15h13M4 20h8",
+  header: "M4 4h16v16H4zM4 10h16",
+  work: "M4 8h16v12H4zM9 8V4h6v4M4 13h16",
+  page: "M6 3h12v18H6zM10 7h4M10 11h4",
+  none: "M6 12h12",
+  zoom: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7",
+  lift: "M12 15V4M7 9l5-5 5 5M5 20h14",
+  hidden: "M4 4l16 16M10 6.3A9 9 0 0 1 12 6c6 0 9 6 9 6a15 15 0 0 1-2.5 3.2M6 8a15 15 0 0 0-3 4s3 6 9 6a9 9 0 0 0 3.5-.7",
+  shown: "M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+  auto: "M12 3a9 9 0 1 0 0 18zM12 3a9 9 0 0 1 0 18M12 8h7M12 12h9M12 16h7",
+  sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19",
+  moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
 };
+export type IconName = keyof typeof PATHS;
 
-export function Icon({ name }: { name: keyof typeof PATHS }) {
+export function Icon({ name }: { name: IconName }) {
   return (
-    <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
-      <path d={PATHS[name]} strokeWidth={name === "grip" ? 2.6 : 1.8} />
+    <svg className={cx(styles.icon, name === "wait" && styles.spin)} viewBox="0 0 24 24" aria-hidden="true">
+      <path d={PATHS[name]} strokeWidth={name === "grip" ? 2.4 : 1.6} />
     </svg>
   );
 }
@@ -64,10 +90,19 @@ export function IconButton({
   icon,
   label,
   ...rest
-}: { icon: keyof typeof PATHS; label: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
+}: { icon: IconName; label: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button type="button" className={styles.iconButton} aria-label={label} title={label} {...rest}>
+    <button type="button" className={styles.iconButton} aria-label={label} data-tip={label} {...rest}>
       <Icon name={icon} />
+    </button>
+  );
+}
+
+/** Closes the settings it is in. */
+export function DoneButton({ disabled }: { disabled: boolean }) {
+  return (
+    <button className={cx(styles.iconButton, styles.done)} aria-label="Done" data-tip="Done" disabled={disabled}>
+      <Icon name="check" />
     </button>
   );
 }
@@ -199,7 +234,7 @@ export function FileButton(props: {
         id={props.id}
         className={props.className ?? styles.button}
         aria-label={props.label}
-        title={props.label}
+        data-tip={props.label}
         disabled={props.disabled}
         onClick={() => input.current?.click()}
       >

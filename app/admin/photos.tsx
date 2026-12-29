@@ -49,7 +49,11 @@ export function EditPhotos({
               >
                 <div className={styles.photoFrame}>
                   <img src={image.src} width={image.width} height={image.height} alt="" />
-                  {i === 0 && <span className={styles.badge}>Cover photo</span>}
+                  {i === 0 && (
+                    <span className={styles.badge} role="img" aria-label="Cover photo" title="Cover photo">
+                      <Icon name="star" />
+                    </span>
+                  )}
                   <div className={styles.tools}>
                     {images.length > 1 && (
                       <>
@@ -119,14 +123,15 @@ export function EditPhotos({
       </p>
       <FileButton
         id={`${id}-add`}
+        label="Add photos. You can also drop them here."
         className={styles.addTile}
         accept="image/*"
         multiple
         disabled={busy}
         onPick={add}
       >
-        <Icon name="photo" />
-        {busy ? "Uploading" : "Add photos, or drop them here"}
+        <Icon name={busy ? "wait" : "photo"} />
+        {!busy && <Icon name="plus" />}
       </FileButton>
     </div>
   );

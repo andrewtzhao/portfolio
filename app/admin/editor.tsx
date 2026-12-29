@@ -13,6 +13,7 @@ import { EditPhotos } from "./photos";
 import { StylePanel } from "./style-panel";
 import {
   cx,
+  DoneButton,
   Edit,
   Field,
   FileButton,
@@ -264,39 +265,34 @@ export function Editor({ initial }: { initial: Site }) {
   return (
     <UiProvider value={ui}>
       <header className={styles.bar}>
-        <button
-          type="button"
+        <IconButton
           id="style-open"
-          className={styles.button}
+          icon="style"
+          label="Style"
           aria-expanded={styling}
           aria-controls="style-panel"
           onClick={() => {
             setStyling(!styling);
             if (!styling) focus("style-close");
           }}
-        >
-          <Icon name="style" />
-          Style
-        </button>
+        />
         <p className={cx(styles.status, Boolean(error) && styles.error)} role="status">
           {status}
         </p>
-        <a href="/" target="_blank" rel="noopener" className={styles.button}>
-          View site
-        </a>
         <form
           action={logout}
           onSubmit={(e) => {
             if (unsafeToLeave && !confirm("Sign out and lose your unsaved changes?")) e.preventDefault();
           }}
         >
-          <button className={styles.button}>Sign out</button>
-        </form>
-        {dirty && !uploads && !saving && (
-          <button type="button" className={cx(styles.button, styles.discard)} onClick={discard}>
-            Discard
+          <button className={styles.iconButton} aria-label="Sign out" data-tip="Sign out">
+            <Icon name="leave" />
           </button>
-        )}
+        </form>
+        <a href="/" target="_blank" rel="noopener" className={styles.iconButton} aria-label="View site" data-tip="View site">
+          <Icon name="view" />
+        </a>
+        {dirty && !uploads && !saving && <IconButton icon="undo" label="Undo all unsaved changes" onClick={discard} />}
         <button type="button" className={styles.primary} aria-disabled={!dirty || saving} onClick={save}>
           Save
         </button>
@@ -347,9 +343,7 @@ export function Editor({ initial }: { initial: Site }) {
       {deleted && (
         <div className={styles.toast}>
           <span>Deleted {nameOf(deleted.entry) || "entry"}. It stays live until you save.</span>
-          <button type="button" id="undo" className={styles.button} onClick={() => undo(deleted)}>
-            Undo
-          </button>
+          <IconButton id="undo" icon="undo" label="Undo delete" onClick={() => undo(deleted)} />
           <IconButton icon="close" label="Dismiss" onClick={() => setDeleted(null)} />
         </div>
       )}
@@ -386,15 +380,18 @@ function HomeView(props: {
 
   const work = (
     <section key="projects" aria-label="Projects">
+      <div className={styles.sectionHead}>
       <h2 className={site.heading}>
         <Edit
           id="projects-title"
           label="Projects section title"
-          placeholder="Add a section title (optional)"
+          placeholder="Projects title (optional)"
           value={draft.projectsTitle}
           onChange={(projectsTitle) => set({ projectsTitle })}
         />
       </h2>
+      <IconButton id="add-projects" icon="plus" label="Add a project" onClick={props.addProject} />
+      </div>
       <div className={site.projects}>
         {draft.projects.map((p, i) => (
           <ProjectCard
@@ -411,29 +408,24 @@ function HomeView(props: {
             handleProps={projects.handleProps(p.id)}
           />
         ))}
-        <button type="button" id="add-projects" className={cx(styles.addTile, styles.addProject)} onClick={props.addProject}>
-          <Icon name="plus" />
-          Add a project
-        </button>
       </div>
     </section>
   );
 
   const experience = (
     <section key="experience" aria-label="Experience">
+      <div className={styles.sectionHead}>
       <h2 className={site.heading}>
         <Edit
           id="experience-title"
           label="Experience section title"
-          placeholder="Add a section title (optional)"
+          placeholder="Experience title (optional)"
           value={draft.experienceTitle}
           onChange={(experienceTitle) => set({ experienceTitle })}
         />
       </h2>
-      <button type="button" id="add-experience" className={cx(styles.addTile, styles.addJob)} onClick={props.addJob}>
-        <Icon name="plus" />
-        Add experience
-      </button>
+      <IconButton id="add-experience" icon="plus" label="Add experience" onClick={props.addJob} />
+      </div>
       <div className={site.jobs}>
         {draft.experience.map((e, i) => (
           <Job
@@ -489,10 +481,7 @@ function HomeView(props: {
               {draft.photo ? (
                 <img src={draft.photo.src} alt="" />
               ) : (
-                <>
-                  <Icon name="photo" />
-                  {portrait.busy ? "Uploading" : "Add your photo"}
-                </>
+                <Icon name={portrait.busy ? "wait" : "photo"} />
               )}
             </FileButton>
             {draft.photo && (
@@ -607,18 +596,21 @@ function ProjectCard({
             <img src={cover.src} alt="" />
           </button>
         ) : (
-          <FileButton className={styles.addTile} accept="image/*" multiple disabled={busy} onPick={add}>
-            <Icon name="photo" />
-            {busy ? "Uploading" : "Add a photo"}
+          <FileButton
+            label={`Add photos to ${name}`}
+            className={styles.addTile}
+            accept="image/*"
+            multiple
+            disabled={busy}
+            onPick={add}
+          >
+            <Icon name={busy ? "wait" : "photo"} />
           </FileButton>
         )}
         <div className={styles.tools}>
+          <IconButton id={`${p.id}-open`} icon="edit" label={`Edit photos and page for ${name}`} data-tip="Edit photos and page" onClick={onOpen} />
           <MoveTools id={p.id} name={name} {...item} />
         </div>
-        <button type="button" id={`${p.id}-open`} className={styles.openPage} aria-label={`Edit photos and page for ${name}`} onClick={onOpen}>
-          <Icon name="edit" />
-          Edit photos and page
-        </button>
       </div>
       <div className={site.info}>
         <div className={site.row}>
@@ -729,12 +721,10 @@ function Job({
               {error}
             </p>
             <div className={styles.panelActions}>
-              <button className={styles.primary} disabled={busy}>
-                Done
-              </button>
-              <button
-                type="button"
-                className={styles.button}
+              <DoneButton disabled={busy} />
+              <IconButton
+                icon={busy ? "wait" : "find"}
+                label="Find the logo on that website"
                 disabled={busy || !e.url.trim()}
                 onClick={() =>
                   run([e.url], async (url) => {
@@ -744,10 +734,10 @@ function Job({
                     return "";
                   })
                 }
-              >
-                {busy ? "Working" : "Get logo from website"}
-              </button>
+              />
               <FileButton
+                label="Upload a logo"
+                className={styles.iconButton}
                 accept="image/*"
                 disabled={busy}
                 onPick={(files) =>
@@ -759,12 +749,10 @@ function Job({
                   })
                 }
               >
-                Upload logo
+                <Icon name="upload" />
               </FileButton>
               {e.logo && (
-                <button type="button" className={styles.button} disabled={busy} onClick={() => set({ logo: "" })}>
-                  Remove logo
-                </button>
+                <IconButton icon="trash" label="Remove logo" disabled={busy} onClick={() => set({ logo: "" })} />
               )}
             </div>
           </form>
@@ -855,14 +843,8 @@ function ProjectView({
         </dl>
         <EditWriteup id={`${p.id}-body`} value={p.body} onChange={(body) => set({ body })} />
         <div className={styles.pageEnd}>
-          <button type="button" className={styles.button} onClick={onBack}>
-            <Icon name="back" />
-            Back to the home page
-          </button>
-          <button type="button" className={cx(styles.button, styles.danger)} onClick={onRemove}>
-            <Icon name="trash" />
-            Delete project
-          </button>
+          <IconButton icon="back" label="Back to the home page" onClick={onBack} />
+          <IconButton icon="trash" label="Delete project" onClick={onRemove} />
         </div>
       </main>
     </>

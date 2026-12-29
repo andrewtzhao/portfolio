@@ -5,7 +5,7 @@
   --muted: light-dark(#62676a, #a0a5a8);
   --line: light-dark(#e2e5e6, #2f3335);
   --danger: light-dark(#b42318, #f97066);
-  --column: 960px;
+  --column: 800px;
 }
 
 /* The style setting can force one theme. Otherwise the visitor's device decides. */

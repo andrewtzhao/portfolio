@@ -34,9 +34,9 @@
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 60px;
-  padding: 10px 16px;
+  gap: 4px;
+  min-height: 56px;
+  padding: 8px 14px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
   font-size: 14px;
@@ -140,8 +140,7 @@
 .button,
 .primary,
 .iconButton,
-.grip,
-.openPage {
+.grip {
   font-family: "Inter Variable", system-ui, sans-serif;
   font-stretch: 100%;
   letter-spacing: 0;
@@ -172,9 +171,13 @@
   background: color-mix(in srgb, var(--ink) 9%, var(--bg));
 }
 
-.button[aria-expanded="true"],
-.button[aria-pressed="true"] {
-  border-color: var(--ink);
+.iconButton[aria-expanded="true"],
+.iconButton[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ink) 10%, var(--bg));
+}
+
+.bar .primary {
+  margin-left: 8px;
 }
 
 .primary {
@@ -212,6 +215,69 @@
   stroke-linejoin: round;
 }
 
+.iconButton.done,
+.iconButton.done:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* What an icon does, shown on hover and on keyboard focus. */
+:is(.iconButton, .button, .grip, .adder, .addTile) {
+  position: relative;
+}
+
+:is(.bar, .workspace, .toast) [data-tip]::after {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  z-index: 9;
+  width: max-content;
+  max-width: 200px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  font: 500 12.5px/1.4 "Inter Variable", system-ui, sans-serif;
+  letter-spacing: 0;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+:is(.bar, .workspace, .toast) [data-tip]:is(:hover, :focus-visible)::after {
+  content: attr(data-tip) / "";
+}
+
+/* Near the right edge they open to the left. */
+:is(.bar, .styleHead, .tools, .jobTools, .panel) [data-tip]::after {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+
+.bar > [data-tip]:first-child::after,
+.panelActions > [data-tip]::after,
+.tabs > [data-tip]::after {
+  right: auto;
+  left: 0;
+}
+
+/* The bar at the bottom has no room below it. */
+.toast [data-tip]::after {
+  top: auto;
+  bottom: calc(100% + 7px);
+}
+
 .iconButton,
 .grip {
   display: grid;
@@ -230,7 +296,7 @@
   cursor: grab;
 }
 
-/* Tools that sit on a photo */
+/* Tools that sit on a photo. With a mouse they show up when you point at it. */
 
 .tools {
   position: absolute;
@@ -238,32 +304,34 @@
   right: 10px;
   z-index: 1;
   display: flex;
-  padding: 3px;
-  border-radius: 10px;
+  padding: 2px;
+  border-radius: 9px;
   background: var(--bg);
-  box-shadow: 0 1px 6px rgb(0 0 0 / 0.28);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 2px 8px rgb(0 0 0 / 0.12);
 }
 
-.openPage {
-  position: absolute;
-  bottom: 10px;
-  left: 10px;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: calc(100% - 20px);
-  min-height: 38px;
-  padding: 6px 14px 6px 11px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--ink);
-  color: var(--bg);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.3;
-  text-align: left;
-  cursor: pointer;
+@media (hover: hover) {
+  .tools,
+  .jobTools,
+  .logoEdit {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  :is(.item, .portraitEdit):is(:hover, :focus-within) :is(.tools, .jobTools, .logoEdit) {
+    opacity: 1;
+  }
+}
+
+/* Lets a tool's name show past the edge of the photo. */
+.coverEdit {
+  overflow: visible !important;
+}
+
+.coverOpen,
+.coverEdit > .addTile {
+  overflow: hidden;
+  border-radius: inherit;
 }
 
 .coverOpen {
@@ -278,9 +346,6 @@
 
 .coverEdit > .addTile {
   height: 100%;
-  padding-bottom: 56px;
-  border: 0;
-  border-radius: 0;
 }
 
 /* Things that can be dragged */
@@ -312,13 +377,13 @@
 
 .badge {
   position: absolute;
-  bottom: 10px;
+  top: 10px;
   left: 10px;
-  padding: 3px 10px;
+  display: grid;
+  padding: 6px;
   border-radius: 7px;
-  background: var(--ink);
-  color: var(--bg);
-  font-size: 13px;
+  background: var(--bg);
+  color: var(--ink);
 }
 
 /* "Add" areas */
@@ -330,9 +395,9 @@
   justify-content: center;
   gap: 8px;
   width: 100%;
-  min-height: 88px;
+  min-height: 72px;
   padding: 16px;
-  border: 1.5px dashed color-mix(in srgb, var(--ink) 40%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent);
   border-radius: var(--radius);
   background: none;
   color: var(--ink);
@@ -346,37 +411,40 @@
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
-.addProject {
-  min-height: 180px;
+.sectionHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.addJob {
-  min-height: 60px;
-  margin-bottom: 28px;
-}
-
-.adder {
-  border-style: dashed;
+.sectionHead > .iconButton {
+  margin-top: -6px;
 }
 
 .asButton {
   color: inherit;
-  font: inherit;
-  font-size: 15px;
+  font-family: inherit;
   cursor: pointer;
 }
 
 .asButton[aria-expanded="true"] {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
+  outline: 1.5px solid currentColor;
+  outline-offset: 4px;
 }
 
-/* In "icons only" the plus is enough. */
-.canvas[data-links="icons"] .asButton {
-  overflow: hidden;
-  gap: 40px;
-  justify-content: flex-start;
-  padding-left: 12px;
+.adder {
+  justify-content: center;
+  width: 36px;
+  padding: 0 !important;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.adder:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 /* Settings that open in place */
@@ -506,7 +574,7 @@
   justify-items: center;
   gap: 6px;
   padding: 12px;
-  border: 1.5px dashed color-mix(in srgb, currentColor 60%, transparent);
+  border: 1px dashed color-mix(in srgb, currentColor 45%, transparent);
 }
 
 .portraitEmpty:hover {
@@ -546,12 +614,12 @@
 
 .logoEdit {
   position: absolute;
-  right: -7px;
-  bottom: -7px;
+  right: -6px;
+  bottom: -6px;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   border: 1px solid var(--line);
   border-radius: 50%;
   background: var(--bg);
@@ -559,8 +627,8 @@
 }
 
 .logoEdit .icon {
-  width: 13px;
-  height: 13px;
+  width: 11px;
+  height: 11px;
 }
 
 /* Project page */
@@ -601,12 +669,12 @@
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
   width: fit-content;
-  margin: 0 0 12px -7px;
-  padding: 6px;
+  margin: 0 0 12px -10px;
+  padding: 3px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--bg);
 }
 
@@ -639,12 +707,12 @@
 
 .stylePanel {
   position: sticky;
-  top: 60px;
+  top: 56px;
   flex-shrink: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  width: 340px;
-  height: calc(100dvh - 60px);
+  width: 316px;
+  height: calc(100dvh - 56px);
   border-left: 1px solid var(--line);
   background: var(--bg);
   font-size: 14px;
@@ -653,64 +721,29 @@
 .styleHead {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 12px 12px 20px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
 
-.styleHead h2 {
-  font-size: 17px;
-  font-weight: 600;
-}
-
-.group {
-  border-top: 1px solid var(--line);
-}
-
-.group summary {
+.tabs {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 13px 20px;
-  font-size: 15px;
-  font-weight: 550;
-  list-style: none;
-  cursor: pointer;
+  gap: 2px;
 }
 
-.group summary::-webkit-details-marker {
-  display: none;
-}
-
-.group summary::after {
-  content: "";
-  width: 8px;
-  height: 8px;
-  margin-right: 4px;
-  border: solid currentColor;
-  border-width: 0 1.8px 1.8px 0;
-  transform: translateY(-2px) rotate(45deg);
-}
-
-.group[open] summary::after {
-  transform: translateY(2px) rotate(-135deg);
-}
-
-.group summary:hover {
-  background: color-mix(in srgb, var(--ink) 5%, transparent);
-}
-
-.group summary:focus-visible {
-  outline-offset: -3px;
-}
-
-.groupBody {
+.settings {
   display: grid;
-  gap: 20px;
-  padding: 4px 20px 24px;
+  gap: 24px;
+  padding: 20px 20px 40px;
+}
+
+.settings h2 {
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .choices {
@@ -720,43 +753,51 @@
 }
 
 .choices legend {
-  margin-bottom: 7px;
+  margin-bottom: 8px;
   padding: 0;
+}
+
+.choices legend span {
+  margin-left: 6px;
   color: var(--muted);
 }
 
-.segments {
-  display: flex;
-  flex-wrap: wrap;
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 
-.segments label,
-.fonts label {
+.pictures label {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: 36px;
-  padding: 5px 12px;
-  border: 1px solid var(--line);
+  height: 44px;
   border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--muted);
   cursor: pointer;
 }
 
-.segments label:hover,
-.fonts label:hover {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+.pictures label > svg:not(.icon) {
+  width: 34px;
 }
 
-.segments label:has(:checked),
-.fonts label:has(:checked) {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg);
+.pictures label:hover {
+  color: var(--ink);
 }
 
-.segments input,
-.fonts input,
+.pictures label:has(:checked) {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  color: var(--ink);
+}
+
+.letters {
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.pictures input,
 .swatch input[type="radio"] {
   position: absolute;
   inset: 0;
@@ -767,34 +808,42 @@
   cursor: pointer;
 }
 
-.segments label:has(:focus-visible),
-.fonts label:has(:focus-visible),
+.pictures label:has(:focus-visible),
 .swatch:has(:focus-visible) {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
-.fonts {
+.fontPick {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: 1fr 160px;
+  align-items: center;
+  gap: 12px;
 }
 
-.fonts label {
-  justify-items: start;
+.fontPick select,
+.fontPick input {
+  width: 100%;
+  height: 38px;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
   font-size: 16px;
+  cursor: pointer;
 }
 
 .swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 9px;
+  gap: 8px;
 }
 
 .swatch {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.4);
   cursor: pointer;
@@ -815,65 +864,6 @@
   height: 100%;
   opacity: 0;
   cursor: pointer;
-}
-
-.colorRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--muted);
-}
-
-.colorRow input {
-  width: 64px;
-  height: 36px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
-  cursor: pointer;
-}
-
-.looks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 10px;
-}
-
-.looks button {
-  display: grid;
-  gap: 5px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.lookPicture {
-  display: grid;
-  place-items: center;
-  height: 68px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 30px;
-  font-weight: 650;
-  letter-spacing: var(--display-tracking);
-}
-
-.lookPlain {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--ink);
-}
-
-.looks button:hover .lookPicture,
-.looks [aria-pressed="true"] .lookPicture {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
 }
 
 /* Undo */
@@ -919,36 +909,11 @@
 
 @media (max-width: 640px) {
   .bar {
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 8px 10px;
+    padding-inline: 8px;
   }
 
   .status {
-    flex-basis: 100%;
-    order: 1;
-    padding-inline: 2px;
-  }
-
-  /* Shares the second line with the status, so Save never moves. */
-  .status {
-    flex-basis: 60%;
-  }
-
-  .discard {
-    order: 2;
-  }
-
-  .bar .primary {
-    margin-left: auto;
-  }
-
-  .bar .button {
-    padding-inline: 10px;
-  }
-
-  .writeBar {
-    top: 92px;
+    font-size: 13px;
   }
 
   .pair {
@@ -978,5 +943,11 @@
   /* Dragging needs a mouse. The arrows do the same job. */
   .grip {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
   }
 }

@@ -5,7 +5,7 @@ import site from "@/app/site.module.css";
 import type { SiteLink } from "@/lib/types";
 import { uploadFile } from "./actions";
 import styles from "./admin.module.css";
-import { cx, Field, FileButton, Icon, IconButton, useUi, useUploads } from "./ui";
+import { cx, DoneButton, Field, FileButton, Icon, IconButton, useUi, useUploads } from "./ui";
 
 /** Links look like they do on the site. Clicking one opens its settings below. */
 export function EditLinks({
@@ -76,7 +76,7 @@ export function EditLinks({
               }}
             >
               <LinkIcon url={l.url} />
-              {l.label || "New link"}
+              <span className={site.linkLabel}>{l.label || "New link"}</span>
             </button>
           </li>
         ))}
@@ -84,7 +84,9 @@ export function EditLinks({
           <button
             type="button"
             id={`${id}-add`}
-            className={cx(site.link, styles.asButton, styles.adder)}
+            aria-label="Add a link"
+            data-tip="Add a link"
+            className={cx(site.link, styles.adder)}
             disabled={busy}
             onClick={() => {
               onChange((now) => [...now, { label: "", url: "" }]);
@@ -93,7 +95,6 @@ export function EditLinks({
             }}
           >
             <Icon name="plus" />
-            Add link
           </button>
         </li>
       </ul>
@@ -128,11 +129,15 @@ export function EditLinks({
             {error}
           </p>
           <div className={styles.panelActions}>
-            <button className={styles.primary} disabled={busy}>
-              Done
-            </button>
-            <FileButton accept="application/pdf" disabled={busy} onPick={([file]) => uploadPdf(file)}>
-              {busy ? "Uploading" : "Use a PDF instead"}
+            <DoneButton disabled={busy} />
+            <FileButton
+              label="Upload a PDF instead"
+              className={styles.iconButton}
+              accept="application/pdf"
+              disabled={busy}
+              onPick={([file]) => uploadPdf(file)}
+            >
+              <Icon name={busy ? "wait" : "file"} />
             </FileButton>
             <span className={styles.push} />
             <IconButton icon="back" label="Move link left" disabled={busy || open === 0} onClick={() => move(-1)} />

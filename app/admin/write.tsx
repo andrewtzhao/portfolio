@@ -4,15 +4,15 @@ import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react
 import site from "@/app/site.module.css";
 import { joinBlocks, parseBlocks, type Block, type BlockType } from "@/lib/blocks";
 import styles from "./admin.module.css";
-import { cx, Edit, useUi } from "./ui";
+import { cx, Edit, IconButton, useUi, type IconName } from "./ui";
 
 type Row = Block & { key: number };
 
 const MAX = 30000;
-const TYPES: [BlockType, string][] = [
-  ["text", "Text"],
-  ["heading", "Heading"],
-  ["bullet", "Bullet"],
+const TYPES: [BlockType, string, IconName][] = [
+  ["text", "Text", "paragraph"],
+  ["heading", "Heading", "heading"],
+  ["bullet", "Bullet", "bullet"],
 ];
 const HINTS = { text: "Write something", heading: "Heading", bullet: "List item" };
 const OUTLINE = ["The problem", "What I did", "How it turned out", "What I learned"];
@@ -116,22 +116,20 @@ export function EditWriteup({
   return (
     <div className={cx(site.writeup, styles.write)}>
       <div className={styles.writeBar} role="group" aria-label="Paragraph type">
-        {TYPES.map(([type, name]) => (
-          <button
+        {TYPES.map(([type, name, icon]) => (
+          <IconButton
             key={type}
-            type="button"
-            className={styles.button}
+            icon={icon}
+            label={name}
             aria-pressed={current?.type === type}
             onMouseDown={(e) => e.preventDefault()} // keeps the cursor in the text
             onClick={() => setType(type)}
-          >
-            {name}
-          </button>
+          />
         ))}
         {empty && (
-          <button
-            type="button"
-            className={styles.button}
+          <IconButton
+            icon="outline"
+            label="Start with an outline"
             onClick={() => {
               const next = withKeys(
                 OUTLINE.flatMap((text) => [
@@ -141,9 +139,7 @@ export function EditWriteup({
               );
               update(next, next[1].key);
             }}
-          >
-            Start with an outline
-          </button>
+          />
         )}
       </div>
       {rows.map((row, i) => {
@@ -166,7 +162,6 @@ export function EditWriteup({
           </div>
         );
       })}
-      <p className={styles.hint}>Press Enter to start a new paragraph or bullet.</p>
     </div>
   );
 }

@@ -31,9 +31,9 @@ Local edits are saved to `content/site.json` and `public/uploads`.
 
 The editor looks like the site. Click any text, photo, link or logo to change it, then press Save.
 
-- **Style** (top left) has ready-made looks, colors, fonts, layouts and more.
+- **Style** (the sliders icon, top left) has colors, fonts, layouts and more. Point at any icon to see its name.
 - **Logos:** click the square next to a job. Add the company's website and it can find the logo, or upload one.
-- **Photos:** drop them on a project, or open it with "Edit photos and page".
+- **Photos:** drop them on a project, or open it with the pencil.
 - **Order:** drag the dots, or use the arrows.
 
 On the live site, go to `yourdomain.com/admin`, sign in, edit, and press Save. The site updates without a redeploy.
