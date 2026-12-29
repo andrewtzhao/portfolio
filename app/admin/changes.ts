@@ -71,7 +71,13 @@ const FIELDS: Record<string, string> = {
   dates: "Dates", description: "Description", url: "Website", text: "Writing",
 };
 
-const links = (all: SiteLink[]) => all.map((l) => l.label || l.url).join(", ") || "None";
+/** Names are enough, unless only an address changed. */
+function links(was: SiteLink[], is: SiteLink[]): { before: string; after: string } {
+  const names = (all: SiteLink[]) => all.map((l) => l.label || l.url).join(", ") || "None";
+  if (names(was) !== names(is)) return { before: names(was), after: names(is) };
+  const [before, after] = differ(was.map((l) => `${l.label}: ${l.url}`), is.map((l) => `${l.label}: ${l.url}`));
+  return { before, after };
+}
 
 /** Everything that is different between two versions of the site. */
 export function findChanges(saved: Site, now: Site): Change[] {
@@ -89,7 +95,7 @@ export function findChanges(saved: Site, now: Site): Change[] {
     add({ where: "Home page", what: FIELDS[key], before, after, view: "", field, mark, undo: (s) => ({ ...s, [key]: saved[key] }) });
   }
   if (!same(saved.links, now.links))
-    add({ where: "Home page", what: "Links", before: links(saved.links), after: links(now.links), view: "", field: "links-0", mark: part("links"), undo: (s) => ({ ...s, links: saved.links }) });
+    add({ where: "Home page", what: "Links", ...links(saved.links, now.links), view: "", field: "links-0", mark: part("links"), undo: (s) => ({ ...s, links: saved.links }) });
   for (const [key, what] of [["photo", "Your photo"], ["banner", "Header photo"]] as const)
     if (!same(saved[key], now[key]))
       add({ where: "Home page", what, before: saved[key] ? "A photo" : "None", after: !now[key] ? "None" : saved[key] ? "A different photo" : "Added", view: "", mark: part(key === "photo" ? "photo" : "header"), undo: (s) => ({ ...s, [key]: saved[key] }) });
@@ -127,7 +133,7 @@ export function findChanges(saved: Site, now: Site): Change[] {
         else if (field === "size") add({ ...base, view: "", mark: byId(e.id), what: "Size on the home page", before: String(old1 || "automatic"), after: String(value || "automatic") });
         else if (field === "logo") add({ ...base, what: "Logo", before: old1 ? "A logo" : "None", after: !value ? "None" : old1 ? "A different logo" : "Added" });
         else if (field === "model") add({ ...base, what: "3D model", before: old1 ? "A model" : "None", after: !value ? "Removed" : old1 ? "Changed" : "Added" });
-        else if (field === "links") add({ ...base, what: "Links", before: links(old1 as SiteLink[]), after: links(value as SiteLink[]) });
+        else if (field === "links") add({ ...base, what: "Links", ...links(old1 as SiteLink[], value as SiteLink[]) });
         else if (field === "images") {
           const [a, b] = [(old1 as unknown[]).length, (value as unknown[]).length];
           add({ ...base, what: "Photos and videos", before: a > b ? `${a - b} removed` : "", after: a === b ? "Changed or moved" : b > a ? `${b - a} added` : "" });
