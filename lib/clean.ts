@@ -1,3 +1,4 @@
+import { cleanStyle } from "./style";
 import type { Site, SiteImage, SiteLink } from "./types";
 
 type Dict = Record<string, unknown>;
@@ -47,6 +48,12 @@ export function cleanSite(value: unknown): Site {
   return {
     name: text(v.name) || "Your Name",
     intro: text(v.intro, 3000),
+    photo: cleanImage(v.photo),
+    banner: cleanImage(v.banner),
+    style: cleanStyle(v.style),
+    projectsTitle: text(v.projectsTitle),
+    experienceTitle: typeof v.experienceTitle === "string" ? text(v.experienceTitle) : "Experience",
+    footer: text(v.footer, 500),
     links: cleanLinks(v.links),
     projects: list(v.projects)
       .map((p) => ({
@@ -71,6 +78,7 @@ export function cleanSite(value: unknown): Site {
         dates: text(e.dates),
         description: text(e.description, 3000),
         url: cleanUrl(e.url),
+        logo: UPLOAD.test(text(e.logo, 1000)) ? text(e.logo, 1000) : "",
       }))
       .filter((e) => e.role || e.company),
   };

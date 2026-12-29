@@ -1,10 +1,11 @@
-const MAX_SIDE = 1600;
-
 const toBlob = (canvas: HTMLCanvasElement, type: string) =>
   new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
 
 /** Scales a photo down and re-encodes it. Throws if the browser cannot open the file. */
-export async function shrink(file: File): Promise<{ blob: Blob; width: number; height: number }> {
+export async function shrink(
+  file: File,
+  maxSide: number,
+): Promise<{ blob: Blob; width: number; height: number }> {
   const url = URL.createObjectURL(file);
   try {
     // An <img> applies the camera's rotation and can open HEIC in Safari.
@@ -13,7 +14,7 @@ export async function shrink(file: File): Promise<{ blob: Blob; width: number; h
     await img.decode();
     if (!img.naturalWidth || !img.naturalHeight) throw new Error("The photo has no size");
 
-    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));

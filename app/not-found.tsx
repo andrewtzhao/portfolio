@@ -1,14 +1,21 @@
 import Link from "next/link";
+import { DEFAULT_STYLE, styleProps } from "@/lib/style";
 import styles from "./site.module.css";
 
 export default function NotFound() {
   return (
-    <main className={styles.page}>
-      <h1 className={styles.name}>Page not found</h1>
-      <p className={styles.intro}>It may have been renamed or removed.</p>
-      <p className={styles.links}>
-        <Link href="/">Go to the home page</Link>
-      </p>
+    <main className={styles.frame} {...styleProps({ ...DEFAULT_STYLE, header: "plain" }, null)}>
+      <div className={`${styles.inner} ${styles.hero}`}>
+        <div>
+          <h1 className={styles.name}>Page not found</h1>
+          <p className={styles.intro}>It may have been renamed or removed.</p>
+          <p className={styles.links}>
+            <Link href="/" className={styles.link}>
+              Go to the home page
+            </Link>
+          </p>
+        </div>
+      </div>
     </main>
   );
 }

@@ -18,228 +18,426 @@
   gap: 16px;
 }
 
-/* Top bar */
-
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
-}
-
-.barInner {
-  display: flex;
-  align-items: center;
-  gap: 8px 20px;
-  max-width: calc(var(--column) + 48px);
-  min-height: 64px;
-  margin: 0 auto;
-  padding: 12px 24px;
-  font-size: 14px;
-}
-
-.barInner a {
-  flex-shrink: 0;
-  text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
-}
-
-.barInner a:hover {
-  text-decoration-color: currentColor;
-}
-
-.status {
-  flex: 1;
-  min-width: 0;
-  color: var(--muted);
-  line-height: 1.4;
-  text-align: right;
-}
-
-/* Page */
-
-/* Keeps a focused field clear of the sticky bar. */
-.page :is(input, textarea, button) {
-  scroll-margin: 120px 0 40px;
-}
-
-.page {
-  max-width: calc(var(--column) + 48px);
-  margin: 0 auto;
-  padding: 64px 24px 160px;
-}
-
-.section {
-  margin-top: 72px;
-}
-
-.sectionHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 12px;
-}
-
-.heading {
-  font-weight: 600;
+.gateForm .field input {
+  padding: 11px 12px;
 }
 
 .note {
   color: var(--muted);
 }
 
-.undo {
+/* Top bar */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 0;
-  color: var(--muted);
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
   font-size: 14px;
+}
+
+.status {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 8px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* The page, with the style panel beside it */
+
+.workspace {
+  display: flex;
+  align-items: flex-start;
+}
+
+.canvas {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 64px;
+}
+
+/* Keeps a focused field clear of the bar. */
+.canvas :is(input, textarea, button) {
+  scroll-margin: 100px 0 60px;
+}
+
+/* Text edited in place */
+
+.edit {
+  display: inline-grid;
+  max-width: calc(100% + 16px); /* the side margins give this back */
+  min-width: 0;
+  margin: -3px -8px;
+  border-radius: 6px;
+  vertical-align: top;
+  transition: background-color 0.12s;
+}
+
+.edit::after,
+.edit textarea {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 3px 8px;
+  border: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  white-space: pre-wrap;
+  text-wrap: wrap; /* both copies have to break lines in the same places */
   overflow-wrap: anywhere;
 }
 
-/* Entries */
-
-.entries {
-  padding: 0;
-  list-style: none;
+.edit::after {
+  content: attr(data-copy) " ";
+  visibility: hidden;
 }
 
-.entry {
-  border-top: 1px solid var(--line);
-}
-
-.entry:last-child {
-  border-bottom: 1px solid var(--line);
-}
-
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-  padding: 14px 0;
-  border: 0;
+.edit textarea {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
   background: none;
   color: inherit;
-  font: inherit;
+  resize: none;
+}
+
+.edit textarea::placeholder {
+  color: inherit;
+  opacity: 0.55;
+}
+
+.edit:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.edit textarea:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 0;
+}
+
+/* Tight heading lines need room for the tails of letters like g and y. */
+.canvas h1 .edit {
+  margin-block: -10px;
+}
+
+.canvas h1 .edit::after,
+.canvas h1 .edit textarea {
+  padding-block: 10px;
+}
+
+/* Buttons */
+
+.button,
+.primary,
+.iconButton,
+.grip,
+.openPage {
+  font-family: "Inter Variable", system-ui, sans-serif;
+  font-stretch: 100%;
+  letter-spacing: 0;
+}
+
+.button,
+.primary {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled),
+.iconButton:hover:not(:disabled),
+.grip:hover {
+  background: color-mix(in srgb, var(--ink) 9%, var(--bg));
+}
+
+.button[aria-expanded="true"],
+.button[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+
+.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.gateForm .primary {
+  justify-content: center;
+  min-height: 46px;
+}
+
+.primary:disabled,
+.primary[aria-disabled="true"] {
+  border-color: var(--line);
+  background: var(--line);
+  color: var(--muted);
+  cursor: default;
+}
+
+.button:disabled,
+.iconButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.iconButton,
+.grip {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.grip {
+  cursor: grab;
+}
+
+/* Tools that sit on a photo */
+
+.tools {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.28);
+}
+
+.openPage {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100% - 20px);
+  min-height: 38px;
+  padding: 6px 14px 6px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
   text-align: left;
   cursor: pointer;
 }
 
-.entryName {
-  flex: 1;
-  min-width: 0;
-  font-weight: 500;
-  overflow-wrap: anywhere;
+.coverOpen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
 }
 
-.toggle:hover .entryName {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
+.coverEdit > .addTile {
+  height: 100%;
+  padding-bottom: 56px;
+  border: 0;
+  border-radius: 0;
 }
 
-.entryDate {
-  flex-shrink: 0;
-  max-width: 45%;
-  color: var(--muted);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+/* Things that can be dragged */
+
+.item {
+  position: relative;
 }
 
-.body,
-.fields {
+.item[data-dragging] {
+  opacity: 0.4;
+}
+
+.item[data-target],
+.dropOver {
+  outline: 3px solid var(--accent);
+  outline-offset: 6px;
+}
+
+.photoFrame {
+  position: relative;
+}
+
+.dropArea {
   display: grid;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  border-radius: 4px;
 }
 
-.body {
-  padding: 8px 0 28px;
+.badge {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 3px 10px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 13px;
 }
 
-.body[hidden] {
-  display: none;
+/* "Add" areas */
+
+.addTile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 88px;
+  padding: 16px;
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 40%, transparent);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
 }
 
-/* Fields */
+.addTile:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.addProject {
+  min-height: 180px;
+}
+
+.addJob {
+  min-height: 60px;
+  margin-bottom: 28px;
+}
+
+.adder {
+  border-style: dashed;
+}
+
+.asButton {
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.asButton[aria-expanded="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* In "icons only" the plus is enough. */
+.canvas[data-links="icons"] .asButton {
+  overflow: hidden;
+  gap: 40px;
+  justify-content: flex-start;
+  padding-left: 12px;
+}
+
+/* Settings that open in place */
+
+.panel {
+  display: grid;
+  gap: 14px;
+  max-width: 620px;
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
+}
 
 .pair {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 20px 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 14px;
 }
 
 .field {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
-.field label,
-.group legend {
+.field label {
   color: var(--muted);
   font-size: 14px;
 }
 
-.field input:not([type="file"]),
-.field textarea,
-.linkRow input {
+.field input {
   width: 100%;
   min-width: 0;
-  padding: 9px 12px;
-  border: 1px solid color-mix(in srgb, var(--ink) 48%, var(--bg));
-  border-radius: 6px;
+  padding: 8px 11px;
+  border: 1px solid color-mix(in srgb, var(--ink) 45%, var(--bg));
+  border-radius: 8px;
   background: var(--bg);
   color: var(--ink);
   font: inherit;
-  line-height: 1.5;
+  font-size: 16px;
 }
 
-.field textarea {
-  min-height: 96px;
-  resize: vertical;
-  field-sizing: content;
-}
-
-.field .tall {
-  min-height: 300px;
-}
-
-.linkRow input::placeholder {
+.field input::placeholder {
   color: var(--muted);
+  opacity: 0.8;
 }
 
-.group {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-}
-
-.group legend {
-  margin-bottom: 6px;
-  padding: 0;
-}
-
-.linkActions {
+.panelActions {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
-.linkRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
-  align-items: center;
-  gap: 8px 12px;
-  width: 100%;
+.push {
+  flex: 1;
 }
 
 .hint {
@@ -247,105 +445,6 @@
   font-size: 14px;
   line-height: 1.5;
   text-wrap: pretty;
-}
-
-.pageHead {
-  margin-top: 20px;
-}
-
-.pageHead h4 {
-  font: inherit;
-  font-weight: 500;
-}
-
-/* Photos */
-
-.photos {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-  gap: 32px 24px;
-  width: 100%;
-  padding: 0;
-  list-style: none;
-}
-
-.photo {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  min-width: 0;
-}
-
-.frame {
-  position: relative;
-  aspect-ratio: 3 / 2;
-  overflow: hidden;
-  border-radius: 6px;
-  background: var(--line);
-}
-
-.frame img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.cover {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: var(--ink);
-  color: var(--bg);
-  font-size: 13px;
-}
-
-.thumb {
-  flex-shrink: 0;
-  align-self: center;
-  width: 60px;
-  height: 40px;
-  object-fit: cover;
-  border-radius: 4px;
-  background: var(--line);
-}
-
-/* Buttons */
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-}
-
-.quiet {
-  flex-shrink: 0;
-  padding: 6px 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.quiet:hover:not(:disabled) {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
-}
-
-.quiet:disabled {
-  color: var(--muted);
-  opacity: 0.6;
-  cursor: default;
-}
-
-.outline {
-  justify-self: start;
-  margin-top: -12px;
 }
 
 .danger,
@@ -363,65 +462,521 @@
   display: none;
 }
 
-.primary {
+/* Your photo */
+
+.portraitEdit {
+  position: relative;
   flex-shrink: 0;
-  padding: 8px 16px;
+}
+
+.portraitEdit .tools {
+  top: -10px;
+  right: -10px;
+}
+
+.portraitEdit .error {
+  max-width: 200px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.portraitButton {
+  display: grid;
+  overflow: hidden;
+  padding: 0;
   border: 0;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--bg);
+  background: none;
+  color: inherit;
   font: inherit;
   font-size: 14px;
-  font-weight: 500;
   cursor: pointer;
 }
 
-.primary:disabled,
-.primary[aria-disabled="true"] {
-  background: var(--line);
-  color: var(--muted);
-  cursor: default;
+.portraitButton img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.gateForm .primary {
-  padding: 11px 16px;
+.portraitEmpty {
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px;
+  border: 1.5px dashed color-mix(in srgb, currentColor 60%, transparent);
 }
 
-.srOnly {
+.portraitEmpty:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* Experience */
+
+.canvas .job {
+  grid-template-columns: var(--logo) minmax(0, 1fr) auto;
+}
+
+.jobTools {
+  display: flex;
+  align-self: start;
+}
+
+.canvas[data-jobs="cards"] .job {
+  grid-template-columns: var(--logo) minmax(0, 1fr);
+}
+
+.canvas[data-jobs="cards"] .jobTools {
+  grid-column: 2;
+  margin-left: -8px;
+}
+
+.logoButton {
+  position: relative;
+  align-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.logoEdit {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  right: -7px;
+  bottom: -7px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
 }
 
-@media (max-width: 600px) {
-  .barInner {
+.logoEdit .icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* Project page */
+
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.backButton:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.pageEnd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 72px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+/* Write-up */
+
+.writeBar {
+  position: sticky;
+  top: 68px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: fit-content;
+  margin: 0 0 12px -7px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.write .block > .edit {
+  display: grid;
+}
+
+.write .hint {
+  margin-top: 20px;
+}
+
+.write .bullet {
+  position: relative;
+  margin-top: 6px;
+  padding-left: 20px;
+}
+
+.bullet::before {
+  content: "";
+  position: absolute;
+  top: 0.68em;
+  left: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Style panel */
+
+.stylePanel {
+  position: sticky;
+  top: 60px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: 340px;
+  height: calc(100dvh - 60px);
+  border-left: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 14px;
+}
+
+.styleHead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 12px 20px;
+  background: var(--bg);
+}
+
+.styleHead h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.group {
+  border-top: 1px solid var(--line);
+}
+
+.group summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 20px;
+  font-size: 15px;
+  font-weight: 550;
+  list-style: none;
+  cursor: pointer;
+}
+
+.group summary::-webkit-details-marker {
+  display: none;
+}
+
+.group summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border: solid currentColor;
+  border-width: 0 1.8px 1.8px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.group[open] summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.group summary:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.group summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.groupBody {
+  display: grid;
+  gap: 20px;
+  padding: 4px 20px 24px;
+}
+
+.choices {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  margin-bottom: 7px;
+  padding: 0;
+  color: var(--muted);
+}
+
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.segments label,
+.fonts label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.segments label:hover,
+.fonts label:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.segments label:has(:checked),
+.fonts label:has(:checked) {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.segments input,
+.fonts input,
+.swatch input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segments label:has(:focus-visible),
+.fonts label:has(:focus-visible),
+.swatch:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.fonts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fonts label {
+  justify-items: start;
+  font-size: 16px;
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.swatch {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.4);
+  cursor: pointer;
+}
+
+.swatch:has([type="radio"]:checked),
+.swatch[data-on] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.anyColor {
+  background: conic-gradient(#e33, #ec3, #3b5, #3bd, #54e, #d3a, #e33);
+}
+
+.anyColor input {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.colorRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+}
+
+.colorRow input {
+  width: 64px;
+  height: 36px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.looks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 10px;
+}
+
+.looks button {
+  display: grid;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lookPicture {
+  display: grid;
+  place-items: center;
+  height: 68px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: var(--display-tracking);
+}
+
+.lookPlain {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+}
+
+.looks button:hover .lookPicture,
+.looks [aria-pressed="true"] .lookPicture {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Undo */
+
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 8px 8px 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.2);
+  font-size: 14px;
+  transform: translateX(-50%);
+  overflow-wrap: anywhere;
+}
+
+/* On small screens the panel is a sheet, and the page stays visible above it. */
+@media (max-width: 860px) {
+  .stylePanel {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    width: auto;
+    height: 52dvh;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px rgb(0 0 0 / 0.18);
+  }
+
+  .workspace:has(.stylePanel) .canvas {
+    padding-bottom: 56dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .bar {
     flex-wrap: wrap;
-    gap: 4px 20px;
+    gap: 6px;
+    padding: 8px 10px;
   }
 
-  .barInner form {
-    margin-left: auto;
-  }
-
-  /* The state text gets its own line, so a long error never squeezes the buttons. */
   .status {
     flex-basis: 100%;
     order: 1;
-    text-align: left;
+    padding-inline: 2px;
   }
 
-  .status:empty {
-    display: none;
+  /* Shares the second line with the status, so Save never moves. */
+  .status {
+    flex-basis: 60%;
   }
 
-  .linkRow {
+  .discard {
+    order: 2;
+  }
+
+  .bar .primary {
+    margin-left: auto;
+  }
+
+  .bar .button {
+    padding-inline: 10px;
+  }
+
+  .writeBar {
+    top: 92px;
+  }
+
+  .pair {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .linkRow + .linkRow {
-    margin-top: 12px;
+  .canvas .job {
+    grid-template-columns: var(--logo) minmax(0, 1fr);
+  }
+
+  /* The photo buttons do not fit on a list's small photos. */
+  .canvas.canvas[data-layout="list"] .item:has(.coverEdit) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .jobTools {
+    grid-column: 2;
+    margin-left: -8px;
+  }
+
+  .iconButton,
+  .grip {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* Dragging needs a mouse. The arrows do the same job. */
+  .grip {
+    display: none;
   }
 }

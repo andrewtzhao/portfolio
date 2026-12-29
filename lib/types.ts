@@ -1,3 +1,7 @@
+import type { Style } from "./style";
+
+export type { Style };
+
 export type SiteLink = { label: string; url: string };
 
 export type SiteImage = { src: string; width: number; height: number; caption: string };
@@ -25,12 +29,23 @@ export type Experience = {
   dates: string;
   description: string;
   url: string;
+  /** An uploaded picture. Without one, the site shows the first letter of the company. */
+  logo: string;
 };
 
 export type Site = {
   name: string;
   intro: string;
+  photo: SiteImage | null;
+  /** Shown behind the header when the header style is "photo". */
+  banner: SiteImage | null;
+  style: Style;
   links: SiteLink[];
+  /** Section titles. Blank hides them. */
+  projectsTitle: string;
+  experienceTitle: string;
   projects: Project[];
   experience: Experience[];
+  /** A line at the bottom of every page. */
+  footer: string;
 };

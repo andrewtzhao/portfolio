@@ -1,63 +1,76 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Logo, Tools } from "@/app/parts";
+import site from "@/app/site.module.css";
 import { cleanUrl } from "@/lib/clean";
-import type { Experience, Project, Site, SiteImage, SiteLink } from "@/lib/types";
-import { logout, saveSite, uploadFile } from "./actions";
+import { styleProps } from "@/lib/style";
+import type { Experience, Project, Site, SiteLink } from "@/lib/types";
+import { findLogo, logout, saveSite } from "./actions";
 import styles from "./admin.module.css";
-import { shrink } from "./shrink";
+import { EditLinks } from "./links";
+import { EditPhotos } from "./photos";
+import { StylePanel } from "./style-panel";
+import {
+  cx,
+  Edit,
+  Field,
+  FileButton,
+  Icon,
+  IconButton,
+  moveTo,
+  UiProvider,
+  uploadPhoto,
+  useFileDrop,
+  useReorder,
+  useUi,
+  useUploads,
+} from "./ui";
+import { EditWriteup } from "./write";
 
 type Kind = "projects" | "experience";
 type Entry = Project | Experience;
 type Deleted = { kind: Kind; entry: Entry; index: number };
+type Change<T> = (change: (now: T) => T) => void;
 
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 const nameOf = (e: Entry) => ("title" in e ? e.title : e.company || e.role).trim();
-const dateOf = (e: Entry) => ("year" in e ? e.year : e.dates).trim();
+const idOf = (e: Entry) => e.id;
 
 const isBlank = (e: Entry) =>
   !Object.entries(e).some(([key, v]) => key !== "id" && (typeof v === "string" ? v.trim() : v.length));
 
-const OUTLINE = [
-  "## The problem",
-  "## What I did",
-  "## How it turned out",
-  "## What I learned",
-].join("\n\n\n");
-
-type Problem = { message: string; field: string; entry?: string };
+/** `project` is the page it is on, `panel` the settings it is inside. */
+type Problem = { message: string; field: string; project?: string; panel?: string };
 
 function findLinkProblem(links: SiteLink[], id: string): Problem | null {
   for (const [i, link] of links.entries()) {
     const label = link.label.trim();
     const url = link.url.trim();
+    const panel = `${id}-${i}`;
     if (!label && !url) continue;
-    if (!label) return { message: "Give this link a label.", field: `${id}-${i}-label` };
-    if (!cleanUrl(url))
-      return { message: `Check the address for "${label}".`, field: `${id}-${i}-url` };
+    if (!label) return { message: "Give this link a label.", field: `${panel}-label`, panel };
+    if (!cleanUrl(url)) return { message: `Check the address for "${label}".`, field: `${panel}-url`, panel };
   }
   return null;
 }
 
 /** The first thing the server would drop or replace, so it can be fixed before saving. */
-function findProblem(site: Site): Problem | null {
-  if (!site.name.trim()) return { message: "Add your name.", field: "name" };
-  const link = findLinkProblem(site.links, "links");
+function findProblem(s: Site): Problem | null {
+  if (!s.name.trim()) return { message: "Add your name.", field: "name" };
+  const link = findLinkProblem(s.links, "links");
   if (link) return link;
-
-  for (const p of site.projects) {
+  for (const p of s.projects) {
     if (isBlank(p)) continue;
-    if (!p.title.trim())
-      return { message: "Give this project a title.", field: `${p.id}-title`, entry: p.id };
+    if (!p.title.trim()) return { message: "Give this project a title.", field: `${p.id}-title`, project: p.id };
     const problem = findLinkProblem(p.links, `${p.id}-links`);
-    if (problem) return { ...problem, entry: p.id };
+    if (problem) return { ...problem, project: p.id };
   }
-  for (const e of site.experience) {
+  for (const e of s.experience) {
     if (isBlank(e)) continue;
-    if (!nameOf(e))
-      return { message: "Add a company or a role.", field: `${e.id}-company`, entry: e.id };
+    if (!nameOf(e)) return { message: "Add a company or a role.", field: `${e.id}-company` };
     if (e.url.trim() && !cleanUrl(e.url))
-      return { message: `Check the link for "${nameOf(e)}".`, field: `${e.id}-url`, entry: e.id };
+      return { message: `Check the website for "${nameOf(e)}".`, field: `${e.id}-url`, panel: `job-${e.id}` };
   }
   return null;
 }
@@ -65,11 +78,14 @@ function findProblem(site: Site): Problem | null {
 export function Editor({ initial }: { initial: Site }) {
   const [draft, setDraft] = useState(initial);
   const [saved, setSaved] = useState(initial);
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const [view, setView] = useState(""); // the id of the open project, or "" for the home page
+  const [panel, setPanel] = useState("");
+  const [styling, setStyling] = useState(false);
   const [deleted, setDeleted] = useState<Deleted | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [everSaved, setEverSaved] = useState(false);
+  const [resets, setResets] = useState(0); // makes the write-up start over after a discard
   const [uploads, setUploads] = useState(0);
   const running = useRef(0); // same count, readable after an await
 
@@ -83,93 +99,110 @@ export function Editor({ initial }: { initial: Site }) {
       if (el && !el.matches(":disabled")) return el.focus();
     }
   });
-
   const [, rerender] = useState(0);
-  const focus = (...ids: string[]) => {
-    focusNext.current = ids;
-    rerender((n) => n + 1); // makes sure the effect runs, even if nothing else changed
-  };
 
+  const ui = useMemo(
+    () => ({
+      panel,
+      setPanel,
+      focus: (...ids: string[]) => {
+        focusNext.current = ids;
+        rerender((n) => n + 1); // makes sure the effect runs, even if nothing else changed
+      },
+      onBusy: (on: boolean) => {
+        running.current += on ? 1 : -1;
+        setUploads(running.current);
+        if (!on) setError(""); // drops "Wait for the upload to finish."
+      },
+    }),
+    [panel],
+  );
+  const { focus } = ui;
+
+  /* The open project is in the address, so the browser's Back button works. */
+
+  const go = (id: string) => {
+    if (id === view) return;
+    history.pushState(null, "", id ? `#${id}` : location.pathname);
+    setView(id);
+    setPanel("");
+    window.scrollTo(0, 0);
+  };
+  useEffect(() => {
+    const read = () => {
+      setView(location.hash.slice(1));
+      setPanel("");
+    };
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
+
+  const project = draft.projects.find((p) => p.id === view);
   const dirty = draft !== saved && JSON.stringify(draft) !== JSON.stringify(saved);
 
-  const edit = (change: (site: Site) => Site) => {
+  const edit: Change<Site> = (change) => {
     setError("");
     setDraft(change);
   };
-
-  const editEntries = (kind: Kind, change: (entries: Entry[]) => Entry[]) =>
+  const editList = (kind: Kind, change: (entries: Entry[]) => Entry[]) =>
     edit((s) => ({ ...s, [kind]: change(s[kind]) }));
-
-  const updateEntry = <T extends Entry>(kind: Kind, id: string, change: (entry: T) => T) =>
-    editEntries(kind, (all) => all.map((e) => (e.id === id ? change(e as T) : e)));
-
-  const onBusy = (on: boolean) => {
-    running.current += on ? 1 : -1;
-    setUploads(running.current);
-    if (!on) setError(""); // drops "Wait for the upload to finish."
-  };
-
-  const show = (id: string) => setOpen((ids) => new Set(ids).add(id));
-
-  const toggle = (id: string) =>
-    setOpen((ids) => {
-      const next = new Set(ids);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-
-  const add = (kind: Kind) => {
-    const id = newId();
-    const entry: Entry =
-      kind === "projects"
-        ? { id, title: "", year: "", summary: "", role: "", tools: "", body: "", links: [], images: [] }
-        : { id, role: "", company: "", dates: "", description: "", url: "" };
-    editEntries(kind, (all) => [entry, ...all]);
-    show(id);
-    focus(`${id}-${kind === "projects" ? "title" : "company"}`);
-  };
+  const editEntry =
+    <T extends Entry>(kind: Kind, id: string): Change<T> =>
+    (change) =>
+      editList(kind, (all) => all.map((e) => (e.id === id ? change(e as T) : e)));
 
   const move = (kind: Kind, id: string, step: 1 | -1) => {
-    editEntries(kind, (all) => {
-      const from = all.findIndex((e) => e.id === id);
-      const to = from + step;
-      if (from < 0 || to < 0 || to >= all.length) return all;
-      const next = [...all];
-      [next[from], next[to]] = [next[to], next[from]];
-      return next;
-    });
-    const buttons = [`${id}-up`, `${id}-down`];
+    const all = draft[kind];
+    const other = all[all.findIndex((e) => e.id === id) + step];
+    if (!other) return;
+    editList(kind, (now) => moveTo(now, idOf, id, other.id));
+    const buttons = [`${id}-earlier`, `${id}-later`];
     focus(...(step === 1 ? buttons.reverse() : buttons));
   };
 
   const remove = (kind: Kind, entry: Entry) => {
     const index = draft[kind].findIndex((e) => e.id === entry.id);
-    editEntries(kind, (all) => all.filter((e) => e.id !== entry.id));
-    if (isBlank(entry)) {
-      focus(`add-${kind}`);
-      return;
-    }
+    editList(kind, (all) => all.filter((e) => e.id !== entry.id));
+    setPanel("");
+    if (view === entry.id) go("");
+    if (isBlank(entry)) return focus(`add-${kind}`);
     setDeleted({ kind, entry, index });
-    focus(`undo-${kind}`);
+    focus("undo");
   };
 
   const undo = ({ kind, entry, index }: Deleted) => {
-    editEntries(kind, (all) => [...all.slice(0, index), entry, ...all.slice(index)]);
+    editList(kind, (all) => [...all.slice(0, index), entry, ...all.slice(index)]);
     setDeleted(null);
-    focus(`${entry.id}-toggle`);
+    if (view) go("");
+    focus(`${entry.id}-${kind === "projects" ? "title" : "company"}`);
+  };
+
+  const addProject = () => {
+    const id = newId();
+    const entry: Project = { id, title: "", year: "", summary: "", role: "", tools: "", body: "", links: [], images: [] };
+    editList("projects", (all) => [...all, entry]);
+    go(id);
+    focus(`${id}-title`);
+  };
+
+  const addJob = () => {
+    const id = newId();
+    const entry: Experience = { id, role: "", company: "", dates: "", description: "", url: "", logo: "" };
+    editList("experience", (all) => [entry, ...all]); // newest first
+    focus(`${id}-company`);
   };
 
   const busy = useRef(false);
   const save = async () => {
     if (busy.current || !dirty) return;
     if (uploads) return setError("Wait for the upload to finish.");
-
     const problem = findProblem(draft);
     if (problem) {
-      if (problem.entry) show(problem.entry);
+      go(problem.project ?? "");
+      setPanel(problem.panel ?? "");
       setError(problem.message);
-      focus(problem.field);
-      return;
+      return focus(problem.field);
     }
 
     busy.current = true;
@@ -195,6 +228,15 @@ export function Editor({ initial }: { initial: Site }) {
     }
   };
 
+  const discard = () => {
+    if (!confirm("Go back to the last saved version? Your unsaved changes will be lost.")) return;
+    setDraft(saved);
+    setDeleted(null);
+    setPanel("");
+    setError("");
+    setResets((n) => n + 1);
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") {
@@ -216,567 +258,613 @@ export function Editor({ initial }: { initial: Site }) {
 
   const status = saving
     ? "Saving"
-    : error || (uploads ? "Uploading" : dirty ? "Unsaved changes" : everSaved ? "Saved" : "");
+    : error ||
+      (uploads ? "Uploading" : dirty ? "Not saved yet" : everSaved ? "Saved. It's live." : "Click anything to change it");
 
-  const section = (kind: Kind, heading: string, one: string, fields: (entry: Entry) => ReactNode) => (
-    <section className={styles.section}>
-      <div className={styles.sectionHead}>
-        <h2 className={styles.heading}>{heading}</h2>
-        <button type="button" id={`add-${kind}`} className={styles.quiet} onClick={() => add(kind)}>
-          Add {one}
+  return (
+    <UiProvider value={ui}>
+      <header className={styles.bar}>
+        <button
+          type="button"
+          id="style-open"
+          className={styles.button}
+          aria-expanded={styling}
+          aria-controls="style-panel"
+          onClick={() => {
+            setStyling(!styling);
+            if (!styling) focus("style-close");
+          }}
+        >
+          <Icon name="style" />
+          Style
         </button>
+        <p className={cx(styles.status, Boolean(error) && styles.error)} role="status">
+          {status}
+        </p>
+        <a href="/" target="_blank" rel="noopener" className={styles.button}>
+          View site
+        </a>
+        <form
+          action={logout}
+          onSubmit={(e) => {
+            if (unsafeToLeave && !confirm("Sign out and lose your unsaved changes?")) e.preventDefault();
+          }}
+        >
+          <button className={styles.button}>Sign out</button>
+        </form>
+        {dirty && !uploads && !saving && (
+          <button type="button" className={cx(styles.button, styles.discard)} onClick={discard}>
+            Discard
+          </button>
+        )}
+        <button type="button" className={styles.primary} aria-disabled={!dirty || saving} onClick={save}>
+          Save
+        </button>
+      </header>
+
+      <div className={styles.workspace}>
+        <div className={cx(site.frame, styles.canvas)} {...styleProps(draft.style, draft.banner)}>
+          {project ? (
+            <ProjectView
+              key={`${project.id}-${resets}`}
+              project={project}
+              siteName={draft.name}
+              onChange={editEntry<Project>("projects", project.id)}
+              onBack={() => {
+                go("");
+                focus(`${project.id}-open`);
+              }}
+              onRemove={() => remove("projects", project)}
+            />
+          ) : (
+            <HomeView
+              draft={draft}
+              edit={edit}
+              editEntry={editEntry}
+              open={go}
+              move={move}
+              reorder={(kind, from, to) => editList(kind, (all) => moveTo(all, idOf, from, to))}
+              remove={remove}
+              addProject={addProject}
+              addJob={addJob}
+            />
+          )}
+        </div>
+        {styling && (
+          <StylePanel
+            value={draft.style}
+            banner={draft.banner}
+            onChange={(change) => edit((s) => ({ ...s, style: { ...s.style, ...change } }))}
+            onBanner={(banner) => edit((s) => ({ ...s, banner }))}
+            onClose={() => {
+              setStyling(false);
+              focus("style-open");
+            }}
+          />
+        )}
       </div>
-      {deleted?.kind === kind && (
-        <p className={styles.undo}>
+
+      {deleted && (
+        <div className={styles.toast}>
           <span>Deleted {nameOf(deleted.entry) || "entry"}. It stays live until you save.</span>
-          <button
-            type="button"
-            id={`undo-${kind}`}
-            className={styles.quiet}
-            onClick={() => undo(deleted)}
-          >
+          <button type="button" id="undo" className={styles.button} onClick={() => undo(deleted)}>
             Undo
           </button>
-        </p>
+          <IconButton icon="close" label="Dismiss" onClick={() => setDeleted(null)} />
+        </div>
       )}
-      {draft[kind].length === 0 && <p className={styles.note}>Nothing here yet.</p>}
-      <ul className={styles.entries}>
-        {draft[kind].map((entry, i) => {
-          const isOpen = open.has(entry.id);
-          const name = nameOf(entry) || `New ${one}`;
-          return (
-            <li key={entry.id} className={styles.entry}>
-              <h3>
-                <button
-                  type="button"
-                  id={`${entry.id}-toggle`}
-                  className={styles.toggle}
-                  aria-expanded={isOpen}
-                  aria-controls={`${entry.id}-panel`}
-                  onClick={() => toggle(entry.id)}
-                >
-                  {"images" in entry && entry.images[0] && (
-                    <img className={styles.thumb} src={entry.images[0].src} alt="" />
-                  )}
-                  <span className={styles.entryName}>{name}</span>
-                  <span className={styles.entryDate}>{dateOf(entry)}</span>
-                </button>
-              </h3>
-              {/* Hidden, not removed, so a running upload keeps its state. */}
-              <div id={`${entry.id}-panel`} className={styles.body} hidden={!isOpen}>
-                {fields(entry)}
-                <div className={styles.actions}>
-                  <button
-                    type="button"
-                    id={`${entry.id}-up`}
-                    className={styles.quiet}
-                    aria-label={`Move ${name} up`}
-                    disabled={i === 0}
-                    onClick={() => move(kind, entry.id, -1)}
-                  >
-                    Move up
-                  </button>
-                  <button
-                    type="button"
-                    id={`${entry.id}-down`}
-                    className={styles.quiet}
-                    aria-label={`Move ${name} down`}
-                    disabled={i === draft[kind].length - 1}
-                    onClick={() => move(kind, entry.id, 1)}
-                  >
-                    Move down
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.quiet} ${styles.danger}`}
-                    aria-label={`Delete ${name}`}
-                    onClick={() => remove(kind, entry)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+    </UiProvider>
+  );
+}
+
+/* The home page */
+
+function HomeView(props: {
+  draft: Site;
+  edit: Change<Site>;
+  editEntry: <T extends Entry>(kind: Kind, id: string) => Change<T>;
+  open: (id: string) => void;
+  move: (kind: Kind, id: string, step: 1 | -1) => void;
+  reorder: (kind: Kind, from: string, to: string) => void;
+  remove: (kind: Kind, entry: Entry) => void;
+  addProject: () => void;
+  addJob: () => void;
+}) {
+  const { draft, edit, editEntry } = props;
+  const set = (patch: Partial<Site>) => edit((s) => ({ ...s, ...patch }));
+  const portrait = useUploads();
+  const projects = useReorder((from, to) => props.reorder("projects", from, to));
+  const jobs = useReorder((from, to) => props.reorder("experience", from, to));
+
+  const pickPortrait = (files: File[]) =>
+    portrait.run(files.slice(0, 1), async (file) => {
+      const photo = await uploadPhoto(file, 800);
+      if (!photo.ok) return photo.error;
+      set({ photo: { src: photo.src, width: photo.width, height: photo.height, caption: "" } });
+      return "";
+    });
+
+  const work = (
+    <section key="projects" aria-label="Projects">
+      <h2 className={site.heading}>
+        <Edit
+          id="projects-title"
+          label="Projects section title"
+          placeholder="Add a section title (optional)"
+          value={draft.projectsTitle}
+          onChange={(projectsTitle) => set({ projectsTitle })}
+        />
+      </h2>
+      <div className={site.projects}>
+        {draft.projects.map((p, i) => (
+          <ProjectCard
+            key={p.id}
+            project={p}
+            showTools={draft.style.tools === "show"}
+            onChange={editEntry<Project>("projects", p.id)}
+            onOpen={() => props.open(p.id)}
+            onMove={(step) => props.move("projects", p.id, step)}
+            onRemove={() => props.remove("projects", p)}
+            first={i === 0}
+            last={i === draft.projects.length - 1}
+            itemProps={projects.itemProps(p.id)}
+            handleProps={projects.handleProps(p.id)}
+          />
+        ))}
+        <button type="button" id="add-projects" className={cx(styles.addTile, styles.addProject)} onClick={props.addProject}>
+          <Icon name="plus" />
+          Add a project
+        </button>
+      </div>
+    </section>
+  );
+
+  const experience = (
+    <section key="experience" aria-label="Experience">
+      <h2 className={site.heading}>
+        <Edit
+          id="experience-title"
+          label="Experience section title"
+          placeholder="Add a section title (optional)"
+          value={draft.experienceTitle}
+          onChange={(experienceTitle) => set({ experienceTitle })}
+        />
+      </h2>
+      <button type="button" id="add-experience" className={cx(styles.addTile, styles.addJob)} onClick={props.addJob}>
+        <Icon name="plus" />
+        Add experience
+      </button>
+      <div className={site.jobs}>
+        {draft.experience.map((e, i) => (
+          <Job
+            key={e.id}
+            job={e}
+            onChange={editEntry<Experience>("experience", e.id)}
+            onMove={(step) => props.move("experience", e.id, step)}
+            onRemove={() => props.remove("experience", e)}
+            first={i === 0}
+            last={i === draft.experience.length - 1}
+            itemProps={jobs.itemProps(e.id)}
+            handleProps={jobs.handleProps(e.id)}
+          />
+        ))}
+      </div>
     </section>
   );
 
   return (
     <>
-      <header className={styles.bar}>
-        <div className={styles.barInner}>
-          <a href="/" target="_blank" rel="noopener">
-            View site
-          </a>
-          <p className={`${styles.status} ${error ? styles.error : ""}`} role="status">
-            {status}
-          </p>
-          <form
-            action={logout}
-            onSubmit={(e) => {
-              if (unsafeToLeave && !confirm("Sign out and lose your unsaved changes?"))
-                e.preventDefault();
-            }}
-          >
-            <button className={styles.quiet}>Sign out</button>
-          </form>
-          <button
-            type="button"
-            className={styles.primary}
-            aria-disabled={!dirty || saving}
-            onClick={save}
-          >
-            Save
-          </button>
+      <header className={site.band}>
+        <div className={`${site.inner} ${site.hero}`}>
+          <div className={site.heroText}>
+            <h1 className={site.name}>
+              <Edit id="name" label="Your name" placeholder="Your name" value={draft.name} onChange={(name) => set({ name })} />
+            </h1>
+            <div className={site.intro}>
+              <Edit
+                id="intro"
+                label="Intro"
+                placeholder="Say who you are in a sentence or two"
+                multiline
+                value={draft.intro}
+                onChange={(intro) => set({ intro })}
+              />
+            </div>
+            <EditLinks
+              id="links"
+              links={draft.links}
+              hint="A resume works well here. Anyone can open an uploaded PDF, so leave out your home address and phone number."
+              onChange={(change) => edit((s) => ({ ...s, links: change(s.links) }))}
+            />
+          </div>
+          <div className={styles.portraitEdit}>
+            <FileButton
+              id="portrait"
+              label={draft.photo ? "Change your photo" : "Add a photo of you"}
+              className={cx(site.portrait, styles.portraitButton, !draft.photo && styles.portraitEmpty)}
+              accept="image/*"
+              disabled={portrait.busy}
+              onPick={pickPortrait}
+            >
+              {draft.photo ? (
+                <img src={draft.photo.src} alt="" />
+              ) : (
+                <>
+                  <Icon name="photo" />
+                  {portrait.busy ? "Uploading" : "Add your photo"}
+                </>
+              )}
+            </FileButton>
+            {draft.photo && (
+              <div className={styles.tools}>
+                <IconButton icon="trash" label="Remove your photo" onClick={() => set({ photo: null })} />
+              </div>
+            )}
+            <p className={styles.error} role="alert">
+              {portrait.error}
+            </p>
+          </div>
         </div>
       </header>
-
-      <main className={styles.page}>
-        <h1 className={styles.srOnly}>Edit site</h1>
-
-        <section className={styles.fields}>
-          <h2 className={styles.heading}>Profile</h2>
-          <Field id="name" label="Name" value={draft.name} onChange={(name) => edit((s) => ({ ...s, name }))} />
-          <Field
-            id="intro"
-            label="Intro"
-            long
-            value={draft.intro}
-            onChange={(intro) => edit((s) => ({ ...s, intro }))}
+      <main className={`${site.inner} ${site.main} ${site.sections}`}>
+        {draft.style.order === "experience" ? [experience, work] : [work, experience]}
+        <footer className={site.footer}>
+          <Edit
+            id="footer"
+            label="Footer"
+            placeholder="Add a line at the bottom (optional)"
+            multiline
+            max={500}
+            value={draft.footer}
+            onChange={(footer) => set({ footer })}
           />
-          <Links
-            id="links"
-            links={draft.links}
-            hint="A resume works well here. Anyone can open an uploaded PDF, so leave out your home address and phone number."
-            onChange={(change) => edit((s) => ({ ...s, links: change(s.links) }))}
-            onFocus={focus}
-            onBusy={onBusy}
-          />
-        </section>
-
-        {section("projects", "Projects", "project", (entry) => {
-          const p = entry as Project;
-          const update = (change: (now: Project) => Project) => updateEntry("projects", p.id, change);
-          const set = (patch: Partial<Project>) => update((now) => ({ ...now, ...patch }));
-          return (
-            <>
-              <div className={styles.pair}>
-                <Field id={`${p.id}-title`} label="Title" value={p.title} onChange={(title) => set({ title })} />
-                <Field id={`${p.id}-year`} label="Year" value={p.year} onChange={(year) => set({ year })} />
-              </div>
-              <Photos
-                id={`${p.id}-photos`}
-                images={p.images}
-                onChange={(change) => update((now) => ({ ...now, images: change(now.images) }))}
-                onFocus={focus}
-                onBusy={onBusy}
-              />
-              <Field
-                id={`${p.id}-summary`}
-                label="Summary"
-                hint="One or two sentences, shown on the home page."
-                long
-                max={1000}
-                value={p.summary}
-                onChange={(summary) => set({ summary })}
-              />
-
-              <div className={styles.pageHead}>
-                <h4>Project page</h4>
-                <p className={styles.hint}>People see this when they click the project. All of it is optional.</p>
-              </div>
-              <Field id={`${p.id}-role`} label="Role" value={p.role} onChange={(role) => set({ role })} />
-              <Field
-                id={`${p.id}-tools`}
-                label="Tools"
-                max={500}
-                value={p.tools}
-                onChange={(tools) => set({ tools })}
-              />
-              <Links
-                id={`${p.id}-links`}
-                links={p.links}
-                onChange={(change) => update((now) => ({ ...now, links: change(now.links) }))}
-                onFocus={focus}
-                onBusy={onBusy}
-              />
-              <Field
-                id={`${p.id}-body`}
-                label="Write-up"
-                hint={'Leave a blank line for a new paragraph. Start a line with "## " for a heading or "- " for a bullet.'}
-                long
-                tall
-                max={30000}
-                value={p.body}
-                onChange={(body) => set({ body })}
-              />
-              {!p.body.trim() && (
-                <button
-                  type="button"
-                  className={`${styles.quiet} ${styles.outline}`}
-                  onClick={() => {
-                    set({ body: OUTLINE });
-                    focus(`${p.id}-body`);
-                  }}
-                >
-                  Start with an outline
-                </button>
-              )}
-            </>
-          );
-        })}
-
-        {section("experience", "Experience", "experience", (entry) => {
-          const e = entry as Experience;
-          const set = (patch: Partial<Experience>) =>
-            updateEntry<Experience>("experience", e.id, (now) => ({ ...now, ...patch }));
-          return (
-            <>
-              <div className={styles.pair}>
-                <Field
-                  id={`${e.id}-company`}
-                  label="Company"
-                  value={e.company}
-                  onChange={(company) => set({ company })}
-                />
-                <Field id={`${e.id}-dates`} label="Dates" value={e.dates} onChange={(dates) => set({ dates })} />
-              </div>
-              <Field id={`${e.id}-role`} label="Role" value={e.role} onChange={(role) => set({ role })} />
-              <Field
-                id={`${e.id}-description`}
-                label="Description"
-                long
-                value={e.description}
-                onChange={(description) => set({ description })}
-              />
-              <Field id={`${e.id}-url`} label="Link (optional)" url value={e.url} onChange={(url) => set({ url })} />
-            </>
-          );
-        })}
+        </footer>
       </main>
     </>
   );
 }
 
-const urlInput = { inputMode: "url", autoCapitalize: "none", autoCorrect: "off", spellCheck: false } as const;
+type ItemProps = {
+  first: boolean;
+  last: boolean;
+  onMove: (step: 1 | -1) => void;
+  onRemove: () => void;
+  itemProps: ReturnType<ReturnType<typeof useReorder>["itemProps"]>;
+  handleProps: ReturnType<ReturnType<typeof useReorder>["handleProps"]>;
+};
 
-function Field(props: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  hint?: string;
-  long?: boolean;
-  tall?: boolean;
-  url?: boolean;
-  max?: number;
-}) {
-  const { id, label, value, onChange, hint, long, tall, url } = props;
-  const shared = {
-    id,
-    value,
-    maxLength: props.max ?? (long ? 3000 : url ? 1000 : 200),
-    "aria-describedby": hint ? `${id}-hint` : undefined,
-  };
-  return (
-    <div className={styles.field}>
-      <label htmlFor={id}>{label}</label>
-      {long ? (
-        <textarea {...shared} rows={3} className={tall ? styles.tall : undefined} onChange={(e) => onChange(e.target.value)} />
-      ) : (
-        <input {...shared} {...(url && urlInput)} onChange={(e) => onChange(e.target.value)} />
-      )}
-      {hint && (
-        <p id={`${id}-hint`} className={styles.hint}>
-          {hint}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Runs uploads one at a time. `one` returns an error message, or "" if it worked. */
-function useUploads(onBusy: (busy: boolean) => void) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const run = async (files: File[], one: (file: File) => Promise<string>) => {
-    setBusy(true);
-    onBusy(true);
-    setError("");
-    const errors: string[] = [];
-    for (const file of files) {
-      const message = await one(file).catch(
-        () => "Could not upload it. Check your connection and try again.",
-      );
-      if (message) errors.push(`${file.name}: ${message}`);
-    }
-    setError(errors.join("\n"));
-    setBusy(false);
-    onBusy(false);
-  };
-
-  return { busy, error, run };
-}
-
-function FileButton(props: {
-  id?: string;
-  label?: string;
-  accept: string;
-  multiple?: boolean;
-  disabled: boolean;
-  onPick: (files: File[]) => void;
-  children: ReactNode;
-}) {
-  const input = useRef<HTMLInputElement>(null);
+function MoveTools({ id, name, first, last, onMove, onRemove, handleProps, vertical }: Omit<ItemProps, "itemProps"> & { id: string; name: string; vertical?: boolean }) {
   return (
     <>
-      <button
-        type="button"
-        id={props.id}
-        className={styles.quiet}
-        aria-label={props.label}
-        disabled={props.disabled}
-        onClick={() => input.current?.click()}
-      >
-        {props.children}
-      </button>
-      <input
-        ref={input}
-        type="file"
-        accept={props.accept}
-        multiple={props.multiple}
-        hidden
-        onChange={(e) => {
-          const files = [...(e.target.files ?? [])];
-          e.target.value = ""; // lets the same file be picked again
-          if (files.length) props.onPick(files);
-        }}
-      />
+      {!(first && last) && (
+        <>
+          <span className={styles.grip} title="Drag to reorder" {...handleProps}>
+            <Icon name="grip" />
+          </span>
+          <IconButton
+            id={`${id}-earlier`}
+            icon={vertical ? "up" : "back"}
+            label={`Move ${name} earlier`}
+            disabled={first}
+            onClick={() => onMove(-1)}
+          />
+          <IconButton
+            id={`${id}-later`}
+            icon={vertical ? "down" : "forward"}
+            label={`Move ${name} later`}
+            disabled={last}
+            onClick={() => onMove(1)}
+          />
+        </>
+      )}
+      <IconButton icon="trash" label={`Delete ${name}`} onClick={onRemove} />
     </>
   );
 }
 
-type ListProps<T> = {
-  id: string;
-  /** Gets the current list, so a late upload never overwrites newer edits. */
-  onChange: (change: (now: T[]) => T[]) => void;
-  /** Element ids to focus after the change shows up. The first usable one wins. */
-  onFocus: (...ids: string[]) => void;
-  onBusy: (busy: boolean) => void;
-};
-
-function Links(props: ListProps<SiteLink> & { links: SiteLink[]; hint?: string }) {
-  const { id, links, hint, onChange, onFocus } = props;
-  const { busy, error, run } = useUploads(props.onBusy);
-  const [target, setTarget] = useState(-1);
-
-  const uploadPdf = (index: number, file: File) => {
-    setTarget(index);
-    return run([file], async () => {
-      if (file.size > 4_000_000) return "This is over 4 MB. Make it smaller, or paste a link instead.";
-      const form = new FormData();
-      form.set("file", file);
-      const result = await uploadFile(form);
-      if (!result.ok) return result.error;
-      const name = file.name.replace(/\.pdf$/i, "").slice(0, 200);
-      onChange((now) =>
-        now.map((l, i) => (i === index ? { label: l.label.trim() ? l.label : name, url: result.src } : l)),
-      );
+function ProjectCard({
+  project: p,
+  showTools,
+  onChange,
+  onOpen,
+  itemProps,
+  ...item
+}: ItemProps & { project: Project; showTools: boolean; onChange: Change<Project>; onOpen: () => void }) {
+  const set = (patch: Partial<Project>) => onChange((now) => ({ ...now, ...patch }));
+  const { busy, error, run } = useUploads();
+  const add = (files: File[]) => {
+    if (busy) return;
+    run(files, async (file) => {
+      const photo = await uploadPhoto(file);
+      if (!photo.ok) return photo.error;
+      const { src, width, height } = photo;
+      onChange((now) => ({ ...now, images: [...now.images, { src, width, height, caption: "" }] }));
       return "";
     });
   };
+  const drop = useFileDrop(add);
+  const cover = p.images[0];
+  const name = p.title || "New project";
 
   return (
-    <fieldset className={styles.group}>
-      <legend>Links</legend>
-      {links.map((link, i) => {
-        const patch = (change: Partial<SiteLink>) =>
-          onChange((now) => now.map((l, j) => (j === i ? { ...l, ...change } : l)));
-        const name = link.label || `link ${i + 1}`;
-        return (
-          <div key={i} className={styles.linkRow}>
-            <input
-              id={`${id}-${i}-label`}
-              aria-label={`Link ${i + 1} label`}
-              placeholder="Label"
-              maxLength={200}
-              value={link.label}
-              onChange={(e) => patch({ label: e.target.value })}
-            />
-            <input
-              id={`${id}-${i}-url`}
-              aria-label={`Link ${i + 1} address or email`}
-              placeholder="Address or email"
-              {...urlInput}
-              maxLength={1000}
-              value={link.url}
-              onChange={(e) => patch({ url: e.target.value })}
-            />
-            <div className={styles.linkActions}>
-              <FileButton
-                accept="application/pdf"
-                label={`Upload a PDF for ${name}`}
-                disabled={busy}
-                onPick={([file]) => uploadPdf(i, file)}
-              >
-                {busy && target === i ? "Uploading" : "Upload PDF"}
-              </FileButton>
-              {/* Off during an upload, so the PDF can't land on the wrong row. */}
-              <button
-                type="button"
-                className={styles.quiet}
-                aria-label={`Remove ${name}`}
-                disabled={busy}
-                onClick={() => {
-                  onChange((now) => now.filter((_, j) => j !== i));
-                  onFocus(`${id}-add`);
-                }}
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-        );
-      })}
-      <p className={styles.error} role="alert">
-        {error}
-      </p>
-      <button
-        type="button"
-        id={`${id}-add`}
-        className={styles.quiet}
-        onClick={() => {
-          onChange((now) => [...now, { label: "", url: "" }]);
-          onFocus(`${id}-${links.length}-label`);
-        }}
-      >
-        Add link
-      </button>
-      {hint && <p className={styles.hint}>{hint}</p>}
-    </fieldset>
+    <div
+      data-item
+      {...itemProps}
+      onDragLeave={drop.dropProps.onDragLeave}
+      onDragOver={(e) => {
+        itemProps.onDragOver(e);
+        drop.dropProps.onDragOver(e);
+      }}
+      onDrop={(e) => {
+        itemProps.onDrop(e);
+        drop.dropProps.onDrop(e);
+      }}
+      className={cx(site.project, styles.item, drop.over && styles.dropOver)}
+    >
+      <div className={cx(site.cover, styles.coverEdit)}>
+        {cover ? (
+          <button type="button" className={styles.coverOpen} tabIndex={-1} aria-hidden="true" onClick={onOpen}>
+            <img src={cover.src} alt="" />
+          </button>
+        ) : (
+          <FileButton className={styles.addTile} accept="image/*" multiple disabled={busy} onPick={add}>
+            <Icon name="photo" />
+            {busy ? "Uploading" : "Add a photo"}
+          </FileButton>
+        )}
+        <div className={styles.tools}>
+          <MoveTools id={p.id} name={name} {...item} />
+        </div>
+        <button type="button" id={`${p.id}-open`} className={styles.openPage} aria-label={`Edit photos and page for ${name}`} onClick={onOpen}>
+          <Icon name="edit" />
+          Edit photos and page
+        </button>
+      </div>
+      <div className={site.info}>
+        <div className={site.row}>
+          <h3 className={site.title}>
+            <Edit id={`${p.id}-title`} label="Project title" placeholder="Project title" value={p.title} onChange={(title) => set({ title })} />
+          </h3>
+          <span className={site.date}>
+            <Edit id={`${p.id}-year`} label={`Year for ${name}`} placeholder="Year" value={p.year} onChange={(year) => set({ year })} />
+          </span>
+        </div>
+        <div className={site.text}>
+          <Edit
+            id={`${p.id}-summary`}
+            label={`Summary of ${name}`}
+            placeholder="What is it, in one or two sentences?"
+            multiline
+            max={1000}
+            value={p.summary}
+            onChange={(summary) => set({ summary })}
+          />
+        </div>
+        {showTools && <Tools tools={p.tools} />}
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      </div>
+    </div>
   );
 }
 
-function Photos(props: ListProps<SiteImage> & { images: SiteImage[] }) {
-  const { id, images, onChange, onFocus } = props;
-  const { busy, error, run } = useUploads(props.onBusy);
-
-  const uploadPhoto = async (file: File) => {
-    const photo = await shrink(file).catch(() => null);
-    if (!photo) return "This browser can't open it. If it's an iPhone HEIC photo, export it as a JPEG first.";
-    const form = new FormData();
-    form.set("file", photo.blob, "photo");
-    const result = await uploadFile(form);
-    if (!result.ok) return result.error;
-    const { width, height } = photo;
-    onChange((now) => [...now, { src: result.src, width, height, caption: "" }]);
-    return "";
+function Job({
+  job: e,
+  onChange,
+  itemProps,
+  ...item
+}: ItemProps & { job: Experience; onChange: Change<Experience> }) {
+  const { panel, setPanel, focus } = useUi();
+  const { busy, error, run } = useUploads();
+  const set = (patch: Partial<Experience>) => onChange((now) => ({ ...now, ...patch }));
+  const id = `job-${e.id}`;
+  const open = panel === id;
+  const name = e.company || e.role || "New experience";
+  const close = () => {
+    setPanel("");
+    focus(`${e.id}-logo`);
   };
 
-  /** Puts a photo at a new place in the list. */
-  const place = (src: string, where: (from: number) => number) =>
-    onChange((now) => {
-      const from = now.findIndex((x) => x.src === src);
-      const to = where(from);
-      if (from < 0 || to < 0 || to >= now.length) return now;
-      const next = now.filter((x) => x.src !== src);
-      next.splice(to, 0, now[from]);
-      return next;
-    });
+  return (
+    <article data-item {...itemProps} className={cx(site.job, styles.item, styles.job)}>
+      <button
+        type="button"
+        id={`${e.id}-logo`}
+        className={styles.logoButton}
+        aria-expanded={open}
+        aria-label={`Logo and website for ${name}`}
+        title="Logo and website"
+        onClick={() => {
+          if (open) return close();
+          setPanel(id);
+          focus(`${e.id}-url`);
+        }}
+      >
+        <Logo src={e.logo} name={e.company || e.role || "?"} />
+        <span className={styles.logoEdit}>
+          <Icon name="edit" />
+        </span>
+      </button>
+      <div className={site.info}>
+        <div className={site.row}>
+          <h3 className={site.title}>
+            <Edit id={`${e.id}-company`} label="Company" placeholder="Company" value={e.company} onChange={(company) => set({ company })} />
+          </h3>
+          <span className={site.date}>
+            <Edit id={`${e.id}-dates`} label={`Dates at ${name}`} placeholder="Dates" value={e.dates} onChange={(dates) => set({ dates })} />
+          </span>
+        </div>
+        <div>
+          <Edit id={`${e.id}-role`} label={`Role at ${name}`} placeholder="Your role" value={e.role} onChange={(role) => set({ role })} />
+        </div>
+        <div className={site.text}>
+          <Edit
+            id={`${e.id}-description`}
+            label={`What you did at ${name}`}
+            placeholder="What did you do there?"
+            multiline
+            value={e.description}
+            onChange={(description) => set({ description })}
+          />
+        </div>
+        {open && (
+          <form
+            className={styles.panel}
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              if (!busy) close();
+            }}
+          >
+            <Field
+              id={`${e.id}-url`}
+              label="Company website (optional)"
+              placeholder="company.com"
+              url
+              value={e.url}
+              onChange={(url) => set({ url })}
+            />
+            <p className={styles.hint}>The company name links here. It can also find the logo for you.</p>
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+            <div className={styles.panelActions}>
+              <button className={styles.primary} disabled={busy}>
+                Done
+              </button>
+              <button
+                type="button"
+                className={styles.button}
+                disabled={busy || !e.url.trim()}
+                onClick={() =>
+                  run([e.url], async (url) => {
+                    const result = await findLogo(url);
+                    if (!result.ok) return result.error;
+                    set({ logo: result.src });
+                    return "";
+                  })
+                }
+              >
+                {busy ? "Working" : "Get logo from website"}
+              </button>
+              <FileButton
+                accept="image/*"
+                disabled={busy}
+                onPick={(files) =>
+                  run(files.slice(0, 1), async (file) => {
+                    const logo = await uploadPhoto(file, 400);
+                    if (!logo.ok) return logo.error;
+                    set({ logo: logo.src });
+                    return "";
+                  })
+                }
+              >
+                Upload logo
+              </FileButton>
+              {e.logo && (
+                <button type="button" className={styles.button} disabled={busy} onClick={() => set({ logo: "" })}>
+                  Remove logo
+                </button>
+              )}
+            </div>
+          </form>
+        )}
+      </div>
+      <div className={styles.jobTools}>
+        <MoveTools id={e.id} name={name} vertical {...item} />
+      </div>
+    </article>
+  );
+}
+
+/* A project's own page */
+
+function ProjectView({
+  project: p,
+  siteName,
+  onChange,
+  onBack,
+  onRemove,
+}: {
+  project: Project;
+  siteName: string;
+  onChange: Change<Project>;
+  onBack: () => void;
+  onRemove: () => void;
+}) {
+  const set = (patch: Partial<Project>) => onChange((now) => ({ ...now, ...patch }));
+  const facts = [
+    ["year", "Year", "2026"],
+    ["role", "Role", "What you did"],
+    ["tools", "Tools", "SolidWorks, Python"],
+  ] as const;
 
   return (
-    <fieldset className={styles.group}>
-      <legend>Photos</legend>
-      {images.length > 0 && (
-        <ul className={styles.photos}>
-          {images.map((image, i) => {
-            const key = `${id}-${image.src}`;
-            return (
-              <li key={image.src} className={styles.photo}>
-                <div className={styles.frame}>
-                  <img src={image.src} width={image.width} height={image.height} alt="" />
-                  {i === 0 && <span className={styles.cover}>Cover</span>}
-                </div>
-                <Field
-                  id={`${key}-caption`}
-                  label={`Photo ${i + 1} caption`}
-                  value={image.caption}
-                  onChange={(caption) =>
-                    onChange((now) => now.map((x) => (x.src === image.src ? { ...x, caption } : x)))
-                  }
+    <>
+      <header className={site.band}>
+        <div className={`${site.inner} ${site.projectHero}`}>
+          <nav className={site.back}>
+            <button type="button" className={styles.backButton} onClick={onBack}>
+              <Icon name="back" />
+              {siteName || "Home page"}
+            </button>
+          </nav>
+          <h1 className={site.name}>
+            <Edit id={`${p.id}-title`} label="Project title" placeholder="Project title" value={p.title} onChange={(title) => set({ title })} />
+          </h1>
+          <div className={site.intro}>
+            <Edit
+              id={`${p.id}-summary`}
+              label="Summary"
+              placeholder="What is it, in one or two sentences?"
+              multiline
+              max={1000}
+              value={p.summary}
+              onChange={(summary) => set({ summary })}
+            />
+          </div>
+          <EditLinks
+            id={`${p.id}-links`}
+            links={p.links}
+            onChange={(change) => onChange((now) => ({ ...now, links: change(now.links) }))}
+          />
+        </div>
+      </header>
+      <main className={`${site.inner} ${site.main}`}>
+        <EditPhotos
+          id={`${p.id}-photos`}
+          images={p.images}
+          onChange={(change) => onChange((now) => ({ ...now, images: change(now.images) }))}
+        />
+        <dl className={site.facts}>
+          {facts.map(([key, label, placeholder]) => (
+            <div key={key}>
+              <dt>{label}</dt>
+              <dd>
+                <Edit
+                  id={`${p.id}-${key}`}
+                  label={label}
+                  placeholder={placeholder}
+                  max={key === "tools" ? 500 : 200}
+                  value={p[key]}
+                  onChange={(value) => set({ [key]: value })}
                 />
-                <div className={styles.actions}>
-                  <button
-                    type="button"
-                    id={`${key}-earlier`}
-                    className={styles.quiet}
-                    aria-label={`Move photo ${i + 1} earlier`}
-                    disabled={i === 0}
-                    onClick={() => {
-                      place(image.src, (from) => from - 1);
-                      onFocus(`${key}-earlier`, `${key}-later`);
-                    }}
-                  >
-                    Earlier
-                  </button>
-                  <button
-                    type="button"
-                    id={`${key}-later`}
-                    className={styles.quiet}
-                    aria-label={`Move photo ${i + 1} later`}
-                    disabled={i === images.length - 1}
-                    onClick={() => {
-                      place(image.src, (from) => from + 1);
-                      onFocus(`${key}-later`, `${key}-earlier`);
-                    }}
-                  >
-                    Later
-                  </button>
-                  {i > 0 && (
-                    <button
-                      type="button"
-                      className={styles.quiet}
-                      aria-label={`Make photo ${i + 1} the cover`}
-                      onClick={() => {
-                        place(image.src, () => 0);
-                        onFocus(`${key}-later`);
-                      }}
-                    >
-                      Make cover
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className={styles.quiet}
-                    aria-label={`Remove photo ${i + 1}`}
-                    onClick={() => {
-                      onChange((now) => now.filter((x) => x.src !== image.src));
-                      onFocus(`${id}-add`);
-                    }}
-                  >
-                    Remove
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <p className={styles.error} role="alert">
-        {error}
-      </p>
-      <FileButton
-        id={`${id}-add`}
-        accept="image/*"
-        multiple
-        disabled={busy}
-        onPick={(files) => run(files, uploadPhoto)}
-      >
-        {busy ? "Uploading" : "Add photos"}
-      </FileButton>
-    </fieldset>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <EditWriteup id={`${p.id}-body`} value={p.body} onChange={(body) => set({ body })} />
+        <div className={styles.pageEnd}>
+          <button type="button" className={styles.button} onClick={onBack}>
+            <Icon name="back" />
+            Back to the home page
+          </button>
+          <button type="button" className={cx(styles.button, styles.danger)} onClick={onRemove}>
+            <Icon name="trash" />
+            Delete project
+          </button>
+        </div>
+      </main>
+    </>
   );
 }

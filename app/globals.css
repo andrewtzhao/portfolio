@@ -1,21 +1,20 @@
 :root {
   color-scheme: light dark;
-  --bg: #ffffff;
-  --ink: #171717;
-  --muted: #6b6b6b;
-  --line: #e6e6e6;
-  --danger: #b42318;
-  --column: 720px;
+  --bg: light-dark(#ffffff, #141516);
+  --ink: light-dark(#17191a, #eeefef);
+  --muted: light-dark(#62676a, #a0a5a8);
+  --line: light-dark(#e2e5e6, #2f3335);
+  --danger: light-dark(#b42318, #f97066);
+  --column: 960px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111111;
-    --ink: #ededed;
-    --muted: #9a9a9a;
-    --line: #2a2a2a;
-    --danger: #f97066;
-  }
+/* The style setting can force one theme. Otherwise the visitor's device decides. */
+:root:has([data-theme="light"]) {
+  color-scheme: light;
+}
+
+:root:has([data-theme="dark"]) {
+  color-scheme: dark;
 }
 
 * {
@@ -47,7 +46,7 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid currentColor;
   outline-offset: 3px;
   border-radius: 2px;
 }

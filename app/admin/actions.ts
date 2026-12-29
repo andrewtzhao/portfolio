@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isAdmin, signIn, signOut } from "@/lib/auth";
-import { cleanSite } from "@/lib/clean";
+import { cleanSite, cleanUrl } from "@/lib/clean";
+import { fetchLogo } from "@/lib/logo";
 import { canSave, writeUpload, writeSite } from "@/lib/store";
 import type { Site } from "@/lib/types";
 
@@ -53,12 +54,30 @@ export async function uploadFile(form: FormData): Promise<{ ok: true; src: strin
   }
 }
 
+/** Looks for a logo on a company's own website and saves a copy. */
+export async function findLogo(address: string): Promise<{ ok: true; src: string } | Failed> {
+  if (!(await isAdmin())) return { ok: false, error: SIGNED_OUT };
+  if (!canSave()) return { ok: false, error: NO_STORAGE };
+  const url = cleanUrl(address);
+  if (!url.startsWith("http")) return { ok: false, error: "Check the website address." };
+  try {
+    for await (const data of fetchLogo(url)) {
+      const type = fileType(data);
+      if (type && type.ext !== "pdf") return { ok: true, src: await writeUpload(data, type.ext, type.mime) };
+    }
+  } catch (error) {
+    console.error(error);
+  }
+  return { ok: false, error: "No logo found on that website. Upload a picture of it instead." };
+}
+
 /** Reads the file's first bytes instead of trusting the name it came with. */
 function fileType(data: Buffer) {
   if (data.subarray(0, 3).toString("hex") === "ffd8ff") return { ext: "jpg", mime: "image/jpeg" };
   if (data.subarray(0, 8).toString("hex") === "89504e470d0a1a0a") return { ext: "png", mime: "image/png" };
   if (data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP")
     return { ext: "webp", mime: "image/webp" };
+  if (data.length > 200 && data.subarray(0, 4).toString("hex") === "00000100") return { ext: "ico", mime: "image/x-icon" };
   if (data.toString("latin1", 0, 5) === "%PDF-") return { ext: "pdf", mime: "application/pdf" };
   return null;
 }

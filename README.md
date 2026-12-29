@@ -27,7 +27,16 @@ Local edits are saved to `content/site.json` and `public/uploads`.
 4. Redeploy so the new settings apply.
 5. Add your domain under **Settings > Domains**.
 
-Then go to `yourdomain.com/admin`, sign in, edit, and press Save. The site updates without a redeploy.
+## Edit it
+
+The editor looks like the site. Click any text, photo, link or logo to change it, then press Save.
+
+- **Style** (top left) has ready-made looks, colors, fonts, layouts and more.
+- **Logos:** click the square next to a job. Add the company's website and it can find the logo, or upload one.
+- **Photos:** drop them on a project, or open it with "Edit photos and page".
+- **Order:** drag the dots, or use the arrows.
+
+On the live site, go to `yourdomain.com/admin`, sign in, edit, and press Save. The site updates without a redeploy.
 
 ## Good to know
 
@@ -36,4 +45,5 @@ Then go to `yourdomain.com/admin`, sign in, edit, and press Save. The site updat
 - Everything you save is public, including older versions and photos you removed.
 - A project's address comes from its title, so renaming a project changes its link.
 - Everything in there now is sample text and sample drawings. Replace it before you share the site.
-- Colors and the page width are at the top of `app/globals.css`.
+- Style settings are listed in `lib/style.ts`, and `app/site.module.css` turns them into the design. To add a font, follow the note at the top of `lib/style.ts`.
+- Only add fonts whose license allows web use. Trial fonts usually do not.
