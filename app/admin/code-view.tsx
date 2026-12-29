@@ -109,7 +109,7 @@ export function CodeView({ draft, edit, picked, onPick }: { draft: Site; edit: E
     <main className={styles.codeView}>
       <aside className={styles.codeList} aria-label="Your code">
         <div className={styles.codeListHead}>
-          <MenuButton id="add-code" label="Add code" text="Add code" icon="plus" search="Find an animation or effect" wide items={() => codeItems((s) => void run([...code, ...add([s])]), () => paste())} />
+          <MenuButton id="add-code" label="Add code" text="Add" icon="plus" search="Find an animation or effect" wide items={() => codeItems((s) => void run([...code, ...add([s])]), () => paste())} />
         </div>
         <ul>
           {code.map((s) => (
@@ -208,8 +208,7 @@ export function CodeView({ draft, edit, picked, onPick }: { draft: Site; edit: E
           </>
         ) : (
           <div className={styles.codeEmpty}>
-            <h2>Scrolling animations, effects or your own code</h2>
-            <MenuButton label="Add code" text="Add code" icon="plus" search="Find an animation or effect" wide items={() => codeItems((s) => void run([...code, ...add([s])]), () => paste())} />
+            <MenuButton label="Add code" text="Add" icon="plus" search="Find an animation or effect" wide items={() => codeItems((s) => void run([...code, ...add([s])]), () => paste())} />
           </div>
         )}
         <div className={styles.codeFoot}>

@@ -17,12 +17,12 @@ import { ACCEPT, uploadAny, type FileKind } from "./upload";
 type Row = Block & { key: number };
 
 const KINDS: Record<BlockType, { name: string; icon: IconName; group: string; hint: string; look?: string; words?: string }> = {
-  text: { name: "Text", icon: "paragraph", group: "Text", hint: "Write, or type / to add something", look: site.writeupText },
+  text: { name: "Text", icon: "paragraph", group: "Text", hint: "Write or type /", look: site.writeupText },
   heading: { name: "Heading", icon: "heading", group: "Text", hint: "Heading", look: site.writeupHeading, words: "title" },
   bullet: { name: "Bulleted list", icon: "bullet", group: "Text", hint: "List item", look: styles.bullet },
   step: { name: "Numbered steps", icon: "step", group: "Text", hint: "Step", look: styles.step, words: "ordered list" },
   quote: { name: "Quote", icon: "quote", group: "Text", hint: "Quote", look: site.writeupQuote },
-  note: { name: "Note", icon: "note", group: "Text", hint: "Something worth pointing out", look: site.noteBox, words: "callout box" },
+  note: { name: "Note", icon: "note", group: "Text", hint: "Note", look: site.noteBox, words: "callout box" },
   spec: { name: "Spec table", icon: "table", group: "Text", hint: "Weight: 1.2 kg", look: styles.spec, words: "facts properties" },
   more: { name: "Foldable text", icon: "fold", group: "Text", hint: "", words: "toggle collapsible details" },
   divider: { name: "Line", icon: "divider", group: "Text", hint: "", words: "divider separator" },
@@ -53,7 +53,6 @@ export const blockItems = (add: (type: BlockType, text?: string) => void): MenuI
 ];
 
 const isRich = (type: BlockType) => !isCode(type) && !MEDIA.includes(type) && type !== "divider" && type !== "more";
-const OUTLINE = ["The problem", "What I did", "How it turned out", "What I learned"];
 
 /** The write-up, edited one piece at a time. It is stored as plain text, see lib/blocks.ts. */
 export function EditWriteup({ id, value, color, main, onChange }: {
@@ -267,19 +266,6 @@ export function EditWriteup({ id, value, color, main, onChange }: {
       </p>
       <div className={styles.writeEnd}>
         <MenuButton label="Add" text={busy ? "Uploading" : "Add"} icon={busy ? "wait" : "plus"} search="Add something" wide items={() => blockItems((type, text = "") => insert([{ type, text }], rows.at(-1)!.key))} />
-        {empty && (
-          <button
-            type="button"
-            className={styles.button}
-            onClick={() => {
-              const next = withKeys(OUTLINE.flatMap((text) => [{ type: "heading" as const, text }, { type: "text" as const, text: "" }]));
-              update(next, next[1].key);
-            }}
-          >
-            <Icon name="outline" />
-            Start with an outline
-          </button>
-        )}
       </div>
       {slash && (
         <Menu
@@ -305,9 +291,9 @@ function Other({ id, row, color, onText }: { id: string; row: Row; color: string
     return (
       <div className={site.more}>
         <strong>
-          <RichEdit id={id} label="Title" placeholder="Title people click" value={more.title} onChange={(title) => onText(writeMore(title, more.text))} />
+          <RichEdit id={id} label="Title" placeholder="Title" value={more.title} onChange={(title) => onText(writeMore(title, more.text))} />
         </strong>
-        <RichEdit id={`${id}-text`} label="Text inside" placeholder="Text that shows when it opens" value={more.text} onChange={(inside) => onText(writeMore(more.title, inside))} />
+        <RichEdit id={`${id}-text`} label="Text inside" placeholder="Text" value={more.text} onChange={(inside) => onText(writeMore(more.title, inside))} />
       </div>
     );
   }
@@ -329,12 +315,12 @@ function Other({ id, row, color, onText }: { id: string; row: Row; color: string
 }
 
 const LINK_HINTS: Partial<Record<BlockType, string>> = {
-  photo: "Or paste a link to a picture",
-  video: "Or paste a YouTube or Vimeo link",
-  audio: "Or paste a link to a sound file",
-  file: "Or paste a link to a file",
-  embed: "Paste a link, such as Figma, CodePen, Google Slides or Spotify",
-  button: "Where it goes, such as github.com/you",
+  photo: "Or paste a link",
+  video: "Or a YouTube or Vimeo link",
+  audio: "Or paste a link",
+  file: "Or paste a link",
+  embed: "Paste a link",
+  button: "Paste a link",
 };
 
 function MediaRow({ id, row, onText }: { id: string; row: Row; onText: (text: string) => void }) {
@@ -369,7 +355,7 @@ function MediaRow({ id, row, onText }: { id: string; row: Row; onText: (text: st
           <RichEdit
             id={`${id}-caption`}
             label={type === "button" ? "Words on the button" : "Caption"}
-            placeholder={type === "button" ? "Words on the button" : type === "file" ? "Name of the file" : "Add a caption"}
+            placeholder={type === "button" ? "Button text" : type === "file" ? "File name" : "Caption"}
             value={caption}
             onChange={(c) => onText(writeMedia(urls, c))}
           />

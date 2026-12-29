@@ -35,19 +35,16 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 56px;
-  padding: 8px 14px;
+  min-height: 44px;
+  padding: 5px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--bg);
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .pages {
   display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--ink) 6%, var(--bg));
+  margin-left: -8px;
 }
 
 .pages button,
@@ -55,9 +52,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 32px;
-  padding: 4px 12px;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 9px;
   border: 0;
   border-radius: 7px;
   background: none;
@@ -72,7 +69,10 @@
   color: var(--ink);
 }
 
-.pages button[aria-current],
+.pages button[aria-current] {
+  color: var(--ink);
+}
+
 .scope button[aria-pressed="true"] {
   background: var(--bg);
   color: var(--ink);
@@ -102,30 +102,10 @@
 
 .barTools hr {
   width: 1px;
-  height: 18px;
+  height: 14px;
   margin: 0 6px;
   border: 0;
   background: var(--line);
-}
-
-.barButton {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.barButton:hover,
-.barButton:is([aria-expanded="true"], [aria-pressed="true"]) {
-  background: color-mix(in srgb, var(--ink) 8%, var(--bg));
 }
 
 /* Green when everything is live, amber while something is not. */
@@ -133,10 +113,10 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  min-width: 34px;
-  padding: 4px 12px;
+  gap: 7px;
+  min-height: 28px;
+  min-width: 28px;
+  padding: 3px 9px;
   border: 0;
   border-radius: 7px;
   background: none;
@@ -159,19 +139,19 @@
 
 .dot {
   flex-shrink: 0;
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
 }
 
 .dotLive {
   background: #22a559;
-  box-shadow: 0 0 0 3px rgb(34 165 89 / 0.2);
+  box-shadow: 0 0 0 2px rgb(34 165 89 / 0.2);
 }
 
 .dotEdited {
   background: #e59a0c;
-  box-shadow: 0 0 0 3px rgb(229 154 12 / 0.2);
+  box-shadow: 0 0 0 2px rgb(229 154 12 / 0.2);
 }
 
 .dotOld {
@@ -580,14 +560,14 @@
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 6px 13px;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 11px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--bg);
   color: var(--ink);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 1.4;
   text-decoration: none;
@@ -606,7 +586,9 @@
 }
 
 .bar .primary {
+  min-height: 28px;
   margin-left: 4px;
+  border-radius: 7px;
 }
 
 .primary {
@@ -622,8 +604,8 @@
 
 .primary:disabled,
 .primary[aria-disabled="true"] {
-  border-color: var(--line);
-  background: var(--line);
+  border-color: transparent;
+  background: none;
   color: var(--muted);
   cursor: default;
 }
@@ -636,8 +618,8 @@
 
 .icon {
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-linecap: round;
@@ -661,7 +643,7 @@
 }
 
 /* What an icon does, shown on hover and on keyboard focus. */
-:is(.iconButton, .button, .barButton, .grip, .adder, .addTile) {
+:is(.iconButton, .button, .grip, .adder, .addTile) {
   position: relative;
 }
 
@@ -705,11 +687,11 @@
 .grip {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: none;
   color: var(--ink);
   cursor: pointer;
@@ -731,9 +713,9 @@
   justify-content: flex-end;
   max-width: calc(100% - 20px);
   padding: 2px;
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--bg);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 2px 8px rgb(0 0 0 / 0.12);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.08);
 }
 
 @media (hover: hover) {
@@ -745,11 +727,11 @@
   }
 
   .sectionTools {
-    opacity: 0.45;
+    opacity: 0;
     transition: opacity 0.15s;
   }
 
-  .sectionHead:is(:hover, :focus-within) .sectionTools {
+  section:is(:hover, :focus-within) > .sectionHead .sectionTools {
     opacity: 1;
   }
 
@@ -835,21 +817,21 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  min-height: 72px;
-  padding: 16px;
-  border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent);
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px dashed color-mix(in srgb, var(--ink) 18%, transparent);
   border-radius: var(--radius);
   background: none;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 500;
+  color: var(--muted);
+  font: 500 13px/1.4 "Inter Variable", system-ui, sans-serif;
   cursor: pointer;
 }
 
 .addTile:hover:not(:disabled) {
-  border-color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+  color: var(--ink);
   background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
 
@@ -866,9 +848,8 @@
   margin-top: -6px;
 }
 
-.addSection .addTile {
-  min-height: 56px;
-  color: var(--muted);
+.addSection > button {
+  margin-left: -9px;
 }
 
 .quiet,
@@ -877,13 +858,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 30px;
+  min-height: 28px;
   padding: 3px 9px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 6px;
   background: none;
   color: var(--muted);
-  font: 500 13px/1.4 "Inter Variable", system-ui, sans-serif;
+  font: 500 12.5px/1.4 "Inter Variable", system-ui, sans-serif;
   letter-spacing: 0;
   white-space: nowrap;
   cursor: pointer;
@@ -897,7 +878,7 @@
 }
 
 .toolText {
-  min-height: 34px;
+  min-height: 28px;
   color: var(--ink);
 }
 
@@ -962,7 +943,7 @@
 
 .adder {
   justify-content: center;
-  width: 36px;
+  width: 28px;
   padding: 0 !important;
   border: 0;
   background: none;
@@ -1183,7 +1164,7 @@
 .resumeDesk {
   padding: 20px 16px 48px;
   background: light-dark(#eeefef, #101112);
-  min-height: calc(100dvh - 56px);
+  min-height: calc(100dvh - 44px);
 }
 
 .resumeBar {
@@ -1428,7 +1409,7 @@
 .addMedia .addTile {
   flex: 1 1 200px;
   width: auto;
-  min-height: 56px;
+  min-height: 44px;
 }
 
 .linkForm {
@@ -1511,7 +1492,7 @@
 .codeView {
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr) minmax(0, 1.05fr);
-  height: calc(100dvh - 56px);
+  height: calc(100dvh - 44px);
   font-size: 14px;
 }
 
@@ -1678,7 +1659,7 @@
 .previewView {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 56px);
+  height: calc(100dvh - 44px);
 }
 
 .previewBar {
@@ -1720,7 +1701,7 @@
 .history {
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
-  height: calc(100dvh - 56px);
+  height: calc(100dvh - 44px);
   font-size: 14px;
 }
 
@@ -1908,12 +1889,12 @@
 
 .stylePanel {
   position: sticky;
-  top: 56px;
+  top: 44px;
   flex-shrink: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   width: 308px;
-  height: calc(100dvh - 56px);
+  height: calc(100dvh - 44px);
   border-left: 1px solid var(--line);
   background: var(--bg);
   font-size: 14px;
@@ -2366,10 +2347,6 @@
 
 @media (max-width: 1080px) {
   .pages button span,
-  .barButton span {
-    display: none;
-  }
-
   .codeView {
     grid-template-columns: 200px minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
@@ -2515,14 +2492,9 @@
   }
 
   .iconButton,
-  .barButton,
   .grip {
     min-width: 38px;
     height: 40px;
-  }
-
-  .barButton {
-    justify-content: center;
   }
 
   .format .iconButton {
@@ -2545,4 +2517,18 @@
 
 .barTools hr:first-child {
   display: none;
+}
+
+@media (hover: hover) {
+  .sectionHead :placeholder-shown,
+  .addSection {
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  section:is(:hover, :focus-within) > .sectionHead :placeholder-shown,
+  .canvas:hover .addSection,
+  .addSection:focus-within {
+    opacity: 1;
+  }
 }

@@ -89,7 +89,7 @@ export function EditPhotos({
                   </div>
                 </div>
                 <figcaption>
-                  <RichEdit id={`${key}-caption`} label={`Caption ${i + 1}`} placeholder="Add a caption" max={1000} value={image.caption} onChange={(caption) => patch({ caption })} />
+                  <RichEdit id={`${key}-caption`} label={`Caption ${i + 1}`} placeholder="Caption" max={1000} value={image.caption} onChange={(caption) => patch({ caption })} />
                 </figcaption>
               </figure>
             );

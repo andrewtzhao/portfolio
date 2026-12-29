@@ -84,29 +84,6 @@ const move = () => {
   header.style.translate = "0 " + at * drift + "px";
 };
 if (header && !calm) addEventListener("scroll", move, { signal, passive: true });`, { words: "hero parallax" }),
-  js(SCROLL, "text", "Words light up as you read", `
-const faint = 0.2; // How faint: 0 to 0.8
-
-const paragraphs = page.querySelectorAll("[data-part=writing] > p:not([data-part=button])");
-const words = [];
-if (!calm) paragraphs.forEach((p) => {
-  const texts = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
-  const nodes = [];
-  while (texts.nextNode()) if (!texts.currentNode.parentElement.closest(".katex")) nodes.push(texts.currentNode);
-  nodes.forEach((node) => node.replaceWith(...node.nodeValue.split(/(\\s+)/).map((w) => {
-    if (!w.trim()) return w;
-    const span = document.createElement("span");
-    span.textContent = w;
-    words.push(span);
-    return span;
-  })));
-});
-const move = () => words.forEach((w) => {
-  const top = w.getBoundingClientRect().top;
-  w.style.opacity = faint + (1 - faint) * Math.max(0, Math.min(1, (innerHeight * 0.85 - top) / 120));
-});
-addEventListener("scroll", move, { signal, passive: true });
-move();`, { where: "projects", words: "highlight text" }),
   js(SCROLL, "numbers", "Numbers count up", `
 const duration = 1200; // Time in ms: 200 to 4000
 
@@ -196,27 +173,6 @@ if (matchMedia("(hover: hover)").matches) {
   }, { signal });
   document.documentElement.addEventListener("pointerleave", () => (box.style.opacity = 0), { signal });
 }`, { words: "cursor cad lines" }),
-  js(MOVE, "cube", "Projects tilt toward the mouse", `
-const angle = 5; // Angle: 1 to 20
-
-if (matchMedia("(hover: hover)").matches && !calm) page.querySelectorAll("[data-part=cover]").forEach((el) => {
-  el.style.transition = "transform .25s ease-out";
-  el.addEventListener("pointermove", (e) => {
-    const box = el.getBoundingClientRect();
-    const x = (e.clientX - box.left) / box.width - 0.5, y = (e.clientY - box.top) / box.height - 0.5;
-    el.style.transform = "perspective(900px) rotateX(" + -y * angle + "deg) rotateY(" + x * angle + "deg)";
-  }, { signal });
-  el.addEventListener("pointerleave", () => (el.style.transform = ""), { signal });
-});`, { where: "home", words: "3d hover card" }),
-  js(MOVE, "button", "Keyboard shortcuts", `
-// 1 to 9 opens that project, r opens the resume, h goes home
-const projects = [...page.querySelectorAll("a[data-part=project]")];
-addEventListener("keydown", (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, textarea, [role=application]")) return;
-  if (e.key === "r") location.href = "/resume";
-  else if (e.key === "h") location.href = "/";
-  else projects[e.key - 1]?.click();
-}, { signal });`),
   js(EXTRA, "moon", "Light and dark button", `
 const button = document.createElement("button");
 button.setAttribute("aria-label", "Switch between light and dark");
@@ -264,59 +220,15 @@ page.querySelectorAll('[data-part=links] a[href^="mailto:"]').forEach((a) => {
     setTimeout(() => (label.textContent = text), 1400);
   }, { signal });
 });`),
-  js(EXTRA, "clock", "Your local time", `
-const zone = "America/New_York"; // Time zone
-
-const line = document.createElement("p");
-line.style.cssText = "margin-top:14px;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums";
-const show = () => (line.textContent = new Date().toLocaleTimeString("en", { timeZone: zone, hour: "numeric", minute: "2-digit" }) + " my time");
-show();
-const timer = setInterval(show, 10000);
-signal.addEventListener("abort", () => clearInterval(timer));
-page.querySelector("[data-part=links]")?.after(line);`, { where: "home" }),
-  js(EXTRA, "book", "Reading time", `
-const speed = 220; // Words a minute: 100 to 400
-
-const writing = page.querySelector("[data-part=writing]");
-if (writing) {
-  const minutes = Math.max(1, Math.round(writing.textContent.trim().split(/\\s+/).length / speed));
-  const line = document.createElement("p");
-  line.textContent = minutes + " min read";
-  line.style.cssText = "margin-top:14px;color:var(--muted);font-size:14px";
-  page.querySelector("[data-part=intro]")?.after(line);
-}`, { where: "projects" }),
   { group: LOOKS, icon: "forward", name: "Smooth page changes", kind: "css", where: "all", words: "transition view", code: `@view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.25s; }
 html { scroll-behavior: smooth; }` },
-  { group: LOOKS, icon: "color", name: "Soft glow behind the header", kind: "css", where: "home", words: "gradient background", code: `[data-part=page] {
-  --glow: 18%; /* Strength: 0 to 60 */
-  --height: 520px; /* Height: 100 to 1200 */
-  background-image: radial-gradient(80% var(--height) at 50% 0, color-mix(in oklab, var(--accent) var(--glow), transparent), transparent);
-  background-repeat: no-repeat;
-}` },
-  { group: LOOKS, icon: "style", name: "Paper grain", kind: "css", where: "all", words: "texture noise", code: `[data-part=page]::before {
-  --strength: 0.06; /* Strength: 0 to 0.3 */
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 8;
-  pointer-events: none;
-  opacity: var(--strength);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
-}` },
   { group: LOOKS, icon: "link", name: "Links draw their underline", kind: "css", where: "all", words: "hover", code: `[data-part=writing] a:not([data-part=button] a), [data-part=intro] a {
   text-decoration: none;
   background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
   transition: background-size 0.3s;
 }
 [data-part=writing] a:hover, [data-part=intro] a:hover { background-size: 100% 1px; }` },
-  { group: LOOKS, icon: "redo", name: "Moving line of words", kind: "html", where: "home", words: "marquee ticker", code: `<div class="ticker" aria-hidden="true"><p>SolidWorks &nbsp; Python &nbsp; 3D printing &nbsp; Robotics &nbsp; SolidWorks &nbsp; Python &nbsp; 3D printing &nbsp; Robotics &nbsp; </p></div>
-<style>
-.ticker { overflow: hidden; padding: 20px 0; border-top: 1px solid var(--line); color: var(--muted); }
-.ticker p { width: max-content; animation: ticker 24s linear infinite; white-space: nowrap; }
-@keyframes ticker { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .ticker p { animation: none; } }
-</style>` },
 ];
 
 /* Settings read from the code itself */

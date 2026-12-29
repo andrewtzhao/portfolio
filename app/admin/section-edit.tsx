@@ -16,14 +16,11 @@ export const PRESETS: Preset[] = [
   { name: "Education", kind: "list", icon: "school" },
   { name: "Skills", kind: "skills", icon: "skills" },
   { name: "Awards", kind: "list", icon: "award" },
-  { name: "Certifications", kind: "list", icon: "check" },
-  { name: "Publications", kind: "list", icon: "book", words: "papers research" },
-  { name: "Volunteering", kind: "list", icon: "people" },
-  { name: "Languages", kind: "skills", icon: "audio" },
+  { name: "List", kind: "list", icon: "bullet", title: "", words: "certifications publications papers volunteering languages blank" },
   { name: "Numbers", kind: "numbers", icon: "numbers", title: "", words: "stats figures" },
   { name: "Quotes", kind: "quotes", icon: "quote", title: "", words: "testimonials recommendations" },
   { name: "Photos and videos", kind: "photos", icon: "photo", title: "", words: "gallery" },
-  { name: "Write anything", kind: "text", icon: "paragraph", title: "", words: "blank custom text media code demo" },
+  { name: "Text", kind: "text", icon: "paragraph", title: "", words: "blank custom text media code demo" },
 ];
 
 /** A section's title, with its options beside it. */

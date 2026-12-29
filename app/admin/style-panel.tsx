@@ -492,6 +492,9 @@ const AREAS: Record<string, Set> = {
 /** These only do something on the home page. */
 const HOME_ONLY: Row[] = ["sectionLayout", "sectionLines", "portrait", "portraitSide"];
 
+/** Seldom useful, so these only show once they are in use. */
+const RARE: Row[] = ["pattern", "titleColor", "slant", "letterCase", "photoColor", "logoColor", "jobLines", "headerLine", "sectionLines", "modelBack"];
+
 /** Settings that are only on or off: the value for off, then for on. */
 const SWITCHES: { [K in keyof Settings]?: [Settings[K], Settings[K]] } = {
   headerLine: ["none", "line"], nav: ["hide", "show"], years: ["hide", "show"], summaries: ["hide", "show"], tools: ["hide", "show"],
@@ -507,7 +510,7 @@ const rowWords = (row: Row) =>
   `${rowName(row)} ${typeof row === "string" && row in OPTIONS ? Object.values(OPTIONS[row as keyof Settings].choices).map((c) => (c as Option)[0]).join(" ") : ""}`.toLowerCase();
 
 /** Every setting by name, for the command menu. */
-export const allSettings = GROUPS.flatMap((g) => [...g.main, ...(g.more ?? [])].map((row) => ({ name: rowName(row), group: g.name, icon: g.icon })));
+export const allSettings = GROUPS.flatMap((g) => [...g.main, ...(g.more ?? [])].filter((row) => !RARE.includes(row)).map((row) => ({ name: rowName(row), group: g.name, icon: g.icon })));
 
 /* Your own fonts */
 
@@ -570,7 +573,6 @@ export function StylePanel({
   const one = scope === "project";
   const custom = !COLORS.some((c) => c.value === value.color);
   const resetName = one ? "Same as the site" : "Back to the default";
-  const usable = (row: Row) => !(one && HOME_ONLY.includes(row)) && !(row === "theme" && value.page === "custom");
 
   const set = (patch: Partial<Style>) => onChange((now) => ({ ...now, ...patch }));
   const reset = (key: keyof Style) =>
@@ -588,6 +590,9 @@ export function StylePanel({
       return { ...now, exact };
     });
   const changed = (key: keyof Style) => (one ? key in own : own[key] !== DEFAULT_STYLE[key]);
+
+  const usable = (row: Row) =>
+    !(one && HOME_ONLY.includes(row)) && !(row === "theme" && value.page === "custom") && !(RARE.includes(row) && !changed(row as keyof Style));
 
   const resetButton = (on: boolean, name: string, onClick: () => void) =>
     on && <IconButton icon="undo" label={`${name}: ${resetName.toLowerCase()}`} data-tip={resetName} onClick={onClick} />;

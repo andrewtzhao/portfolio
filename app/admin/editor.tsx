@@ -13,7 +13,7 @@ import { findLogo, logout, saveSite } from "./actions";
 import styles from "./admin.module.css";
 import { findChanges, type Change as SiteChange } from "./changes";
 import { codeItems, CodeView } from "./code-view";
-import { copyContent, copyPage } from "./copy-ai";
+import { copyPage } from "./copy-ai";
 import { HistoryView } from "./history-view";
 import { EditLinks } from "./links";
 import { EditModel } from "./model-edit";
@@ -440,8 +440,7 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
   };
   const page = PLAIN_VIEWS.includes(view) && view !== "resume" ? "" : view;
   const aiItems: MenuItem[] = [
-    { name: "Copy this page's code for AI", icon: "ai", group: "Site", words: "context html css ui prompt", run: () => say(copyPage(draft, page), "Copied. Paste it into your AI and say what you want.") },
-    { name: "Copy all my text for AI", icon: "copy", group: "Site", words: "context content json prompt", run: () => say(copyContent(draft), "Copied. Paste it into your AI and say what you want.") },
+    { name: "Copy page for AI", icon: "ai", group: "Site", words: "context html css ui prompt", run: () => say(copyPage(draft, page), "Copied") },
   ];
   const moreItems = (): MenuItem[] => [
     { name: "Find anything", icon: "search", group: "Editor", note: "⌘K", run: () => setMenu(true) },
@@ -460,8 +459,8 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       },
     },
-    { name: "Open a downloaded copy", icon: "upload", group: "Site", words: "import restore backup json", run: () => importer.current?.click() },
-    { name: "View the live site", icon: "view", group: "Site", run: () => void window.open("/", "_blank", "noopener") },
+    { name: "Open a copy", icon: "upload", group: "Site", words: "import restore backup json", run: () => importer.current?.click() },
+    { name: "View site", icon: "view", group: "Site", run: () => void window.open("/", "_blank", "noopener") },
     {
       name: "Sign out",
       icon: "leave",
@@ -505,18 +504,16 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
         <span className={styles.push} />
         <div className={styles.barTools}>
           {!preview && (view === "" || project) && (
-            <MenuButton id="add" label="Add" text="Add" icon="plus" search="Add something" wide className={styles.barButton} items={addItems} />
+            <MenuButton id="add" label="Add" icon="plus" search="Add something" wide items={addItems} />
           )}
           {!plain && !preview && (
-            <button type="button" id="style-open" className={styles.barButton} aria-expanded={styling} aria-controls="side-panel" onClick={() => (styling ? setStyling(false) : openStyle())}>
+            <button type="button" id="style-open" className={styles.iconButton} aria-label="Customize" data-tip="Customize" aria-expanded={styling} aria-controls="side-panel" onClick={() => (styling ? setStyling(false) : openStyle())}>
               <Icon name="style" />
-              <span>Customize</span>
             </button>
           )}
           {!["code", "history"].includes(view) && (
-            <button type="button" className={styles.barButton} aria-pressed={preview} onClick={() => setPreview(!preview)}>
+            <button type="button" className={styles.iconButton} aria-label={preview ? "Edit" : "Preview"} data-tip={preview ? "Edit" : "Preview"} aria-pressed={preview} onClick={() => setPreview(!preview)}>
               <Icon name={preview ? "edit" : "play"} />
-              <span>{preview ? "Edit" : "Preview"}</span>
             </button>
           )}
           <hr />
@@ -640,7 +637,7 @@ export function Editor({ initial, direct }: { initial: Site; direct: boolean }) 
                 addJob={addJob}
                 addItems={addItems}
                 customize={openStyle}
-                copyPart={(part) => say(copyPage(draft, "", { part }), "Copied. Paste it into your AI and say what you want.")}
+                copyPart={(part) => say(copyPage(draft, "", { part }), "Copied")}
                 moveSection={moveSection}
                 resets={resets}
               />
@@ -744,7 +741,7 @@ function HomeView(props: {
       <SectionHead
         {...place("projects")}
         title={draft.projectsTitle}
-        placeholder="Projects title (optional)"
+        placeholder="Title"
         onTitle={(projectsTitle) => set({ projectsTitle })}
         items={tools("projects", "#projects")}
       >
@@ -761,7 +758,7 @@ function HomeView(props: {
               <Edit
                 id={`${group.key}-title`}
                 label={group.key === "progress" ? "In progress title" : "Completed title"}
-                placeholder={group.key === "progress" ? "In progress title (optional)" : "Completed title (optional)"}
+                placeholder={"Title"}
                 value={group.key === "progress" ? draft.progressTitle : draft.doneTitle}
                 onChange={(title) => set(group.key === "progress" ? { progressTitle: title } : { doneTitle: title })}
               />
@@ -796,7 +793,7 @@ function HomeView(props: {
       <SectionHead
         {...place("experience")}
         title={draft.experienceTitle}
-        placeholder="Experience title (optional)"
+        placeholder="Title"
         onTitle={(experienceTitle) => set({ experienceTitle })}
         items={tools("experience", "#experience")}
       >
@@ -836,7 +833,7 @@ function HomeView(props: {
               <RichEdit
                 id="intro"
                 label="Intro"
-                placeholder="Say who you are in a sentence or two"
+                placeholder="Intro"
                 value={draft.intro}
                 onChange={(intro) => set({ intro })}
               />
@@ -886,7 +883,7 @@ function HomeView(props: {
               <SectionHead
                 {...place(id)}
                 title={s.title}
-                placeholder="Section title (optional)"
+                placeholder="Title"
                 onTitle={(title) => change((now) => ({ ...now, title }))}
                 items={[
                   ...tools("section", `[data-id="${id}"]`),
@@ -900,13 +897,13 @@ function HomeView(props: {
           );
         })}
         <div className={styles.addSection}>
-          <MenuButton id="add-sections" label="Add a section" text="Add a section" icon="plus" search="Add something" wide className={styles.addTile} items={props.addItems} />
+          <MenuButton id="add-sections" label="Add a section" text="Section" icon="plus" search="Add something" wide className={styles.quiet} items={props.addItems} />
         </div>
         <footer className={site.footer}>
           <RichEdit
             id="footer"
             label="Footer"
-            placeholder="Add a line at the bottom (optional)"
+            placeholder="Footer"
             max={500}
             value={draft.footer}
             onChange={(footer) => set({ footer })}
@@ -1015,7 +1012,7 @@ function ProjectCard({
           <RichEdit
             id={`${p.id}-summary`}
             label={`Summary of ${name}`}
-            placeholder="What is it, in one or two sentences?"
+            placeholder="Summary"
             max={1000}
             value={p.summary}
             onChange={(summary) => set({ summary })}
@@ -1077,13 +1074,13 @@ function Job({
           </span>
         </div>
         <div>
-          <Edit id={`${e.id}-role`} label={`Role at ${name}`} placeholder="Your role" value={e.role} onChange={(role) => set({ role })} />
+          <Edit id={`${e.id}-role`} label={`Role at ${name}`} placeholder="Role" value={e.role} onChange={(role) => set({ role })} />
         </div>
         <div className={site.text}>
           <RichEdit
             id={`${e.id}-description`}
             label={`What you did at ${name}`}
-            placeholder="What did you do there?"
+            placeholder="Description"
             value={e.description}
             onChange={(description) => set({ description })}
           />
@@ -1209,7 +1206,7 @@ function ProjectView({
             <RichEdit
               id={`${p.id}-summary`}
               label="Summary"
-              placeholder="What is it, in one or two sentences?"
+              placeholder="Summary"
               max={1000}
               value={p.summary}
               onChange={(summary) => set({ summary })}

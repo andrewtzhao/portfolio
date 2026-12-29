@@ -120,21 +120,6 @@ export function copyPage(site: Site, view: string, { part = "[data-part=page]", 
   );
 }
 
-export function copyContent(site: Site) {
-  const { name, intro, links, projects, experience, sections, resume, footer } = site;
-  const words = {
-    name, intro, links, footer, resume: resume.summary,
-    projects: projects.map(({ title, year, role, tools, inProgress, summary, body }) => ({ title, year, role, tools, status: inProgress ? "in progress" : "completed", summary, writeup: body })),
-    experience: experience.map(({ company, role, dates, description }) => ({ company, role, dates, description })),
-    sections: sections.map((s) => ({ title: s.title, text: s.text || undefined, items: s.items.map(({ title, detail, date }) => ({ title, detail, date })) })),
-  };
-  return put(
-    Promise.resolve(
-      `This is everything written on my portfolio. Formatting: **bold**, <i>italic</i>, [text](link). In write-ups, "## " starts a heading, "- " a list item, "1. " a step, "> " a quote and "! " a note, with an empty line between blocks. I can paste write-ups back as they are.\n\n\`\`\`json\n${JSON.stringify(words, null, 2)}\n\`\`\`\n\nWhat I want:\n`,
-    ),
-  );
-}
-
 /** Finds the code in an AI's answer. Text without a code block counts as one piece of code. */
 export function readAnswer(text: string): Pick<Snippet, "kind" | "code">[] {
   const kindOf = (lang: string, code: string): Snippet["kind"] => {
