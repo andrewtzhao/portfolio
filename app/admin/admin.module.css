@@ -2137,6 +2137,11 @@
   .workspace:has(.stylePanel) .canvas {
     padding-bottom: 56dvh;
   }
+
+  /* What a check opens lands above the panel. */
+  .workspace:has(.check) .canvas :is(input, textarea, button, [contenteditable], [tabindex]) {
+    scroll-margin-block: 110px 56dvh;
+  }
 }
 
 @media (max-width: 1080px) {
@@ -2582,4 +2587,55 @@
   :is(.tools, .jobTools, .sectionTools) .grip {
     display: none;
   }
+}
+
+/* Check site */
+
+.check > .styleHead {
+  gap: 2px;
+  min-height: 41px;
+}
+
+.check > .styleHead > strong {
+  flex: 1;
+  font-weight: 540;
+}
+
+.checkGroup {
+  padding: 14px 8px 0;
+}
+
+.checkGroup h2 {
+  padding: 0 10px 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.checkGroup ul {
+  padding: 0;
+  list-style: none;
+}
+
+.checkGroup li {
+  display: flex;
+  align-items: flex-start;
+  border-radius: 8px;
+}
+
+.checkGroup li:is(:hover, :focus-within) {
+  background: color-mix(in srgb, var(--ink) 6%, var(--bg));
+}
+
+.checkGroup li .iconButton {
+  width: 28px;
+  height: 28px;
+  margin: 5px 4px 0 0;
+  color: var(--muted);
+}
+
+.check [data-tip]::after {
+  right: 0;
+  left: auto;
+  transform: none;
 }

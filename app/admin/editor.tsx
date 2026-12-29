@@ -12,6 +12,8 @@ import { fontFaces, styleProps, withLook, type Style } from "@/lib/style";
 import type { Experience, Project, Section, Site, SiteLink, Tile } from "@/lib/types";
 import { findLogo, logout, saveDraft, saveSite } from "./actions";
 import styles from "./admin.module.css";
+import type { Issue } from "./check";
+import { CheckPanel } from "./check-panel";
 import { findChanges, type Change as SiteChange } from "./changes";
 import { codeItems, CodeView } from "./code-view";
 import { copyPage } from "./copy-ai";
@@ -123,6 +125,7 @@ export function Editor({ initial, initialDraft, direct }: { initial: Site; initi
   const [view, setView] = useState(""); // "" is the home page, "resume", "code", "history" or a project's id
   const [panel, setPanel] = useState("");
   const [styling, setStyling] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [area, setArea] = useState(""); // the part of the page Customize is about
   const [wanted, setWanted] = useState(""); // a setting picked from the command menu
   const [preview, setPreview] = useState(false);
@@ -406,8 +409,23 @@ export function Editor({ initial, initialDraft, direct }: { initial: Site; initi
     setPreview(false);
     setArea(part);
     setWanted(find);
+    setChecking(false);
     setStyling(true);
     if (find) focus("style-search");
+  };
+  const openCheck = () => {
+    if (PLAIN_VIEWS.includes(view)) go("");
+    setPreview(false);
+    setStyling(false);
+    setChecking(true);
+  };
+  const openIssue = (issue: Issue) => {
+    go(issue.view);
+    if (issue.view === "code") setSnippet(issue.fields[0].replace("snippet-", ""));
+    setPanel(issue.panel ?? "");
+    setResets((n) => n + 1); // numbers the paragraphs again, to match what was checked
+    focus(...issue.fields, `${issue.view}-title`);
+    setTimeout(() => document.activeElement?.scrollIntoView({ block: "nearest" }), 80); // on a phone, out from under the panel
   };
   steps.current = { undo: () => step(past, future), redo: () => step(future, past) };
 
@@ -522,6 +540,7 @@ export function Editor({ initial, initialDraft, direct }: { initial: Site; initi
     { name: "Save draft", icon: "file", group: "Editor", note: "⌘S", disabled: !loose, run: () => void keep() },
     { name: "Find anything", icon: "search", group: "Editor", note: "⌘K", run: () => setMenu(true) },
     { name: "Versions", icon: "clock", group: "Editor", words: "history changes before after restore", run: () => go("history") },
+    { name: "Check site", icon: "bug", group: "Site", words: "debug debugger broken links test errors problems missing", run: openCheck },
     ...aiItems,
     {
       name: "Download a copy",
@@ -598,7 +617,7 @@ export function Editor({ initial, initialDraft, direct }: { initial: Site; initi
           <hr />
           <IconButton icon="undo" label="Undo" disabled={!past.current.length} onClick={ui.undo} />
           <IconButton icon="redo" label="Redo" disabled={!future.current.length} onClick={ui.redo} />
-          <MenuButton label="More" icon="more" items={moreItems} />
+          <MenuButton id="more" label="More" icon="more" items={moreItems} />
         </div>
         <button
           type="button"
@@ -721,6 +740,16 @@ export function Editor({ initial, initialDraft, direct }: { initial: Site; initi
               />
             )}
           </div>
+          {checking && (
+            <CheckPanel
+              site={draft}
+              onOpen={openIssue}
+              onClose={() => {
+                setChecking(false);
+                focus("more");
+              }}
+            />
+          )}
           {styling && (
             <StylePanel
               key={wanted}

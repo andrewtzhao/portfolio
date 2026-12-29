@@ -39,6 +39,7 @@ The editor looks like the site. Click any text, photo, link or logo to change it
 - **The dot by Publish** is green when everything is live and amber when you have changes. Click it for your versions: see before and after on the real page, undo one change, or bring back an older version.
 - **Resume:** `/resume` is made from the same content, in a LaTeX style. The Resume tab picks what goes on it.
 - **Code** has ready-made scrolling animations and effects with sliders, and room for your own JavaScript, CSS and HTML. **Copy for AI** copies the page and your script, so an AI can write code that fits. **Add code > Paste from an AI** takes its answer.
+- **Check site**, in the menu (three dots), finds broken links, missing files, scripts with typos and leftover sample text. Click a row to go to it.
 - **The menu (three dots)** finds anything (Cmd+K), and downloads or opens a copy of the whole site, and can start you from scratch.
 
 On the live site, go to `yourdomain.com/admin`, sign in, edit, and press Publish. The site updates without a redeploy.

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { isAdmin, signIn, signOut } from "@/lib/auth";
 import { cleanSite, cleanUrl } from "@/lib/clean";
 import { playerUrl } from "@/lib/embed";
+import { checkLink, type LinkKind, type LinkResult } from "@/lib/link-check";
 import { fetchLogo } from "@/lib/logo";
 import { canSave, readVersions, writeDraft, writeSite, writeUpload, type OldSite } from "@/lib/store";
 import type { Site } from "@/lib/types";
@@ -124,6 +125,13 @@ export async function findLogo(address: string): Promise<{ ok: true; src: string
     console.error(error);
   }
   return { ok: false, error: "No logo found on that website. Upload a picture of it instead." };
+}
+
+/** Opens up to 12 links to see whether they work. */
+export async function checkLinks(links: { url: string; kind: LinkKind }[]): Promise<{ ok: true; results: LinkResult[] } | Failed> {
+  if (!(await isAdmin())) return { ok: false, error: SIGNED_OUT };
+  const list = links.slice(0, 12).map((l) => ({ url: cleanUrl(l.url), kind: l.kind }));
+  return { ok: true, results: await Promise.all(list.map((l) => (l.url ? checkLink(l.url, l.kind) : { state: "broken" as const, why: "Not a web address" }))) };
 }
 
 /** Reads the file's first bytes instead of trusting the name it came with. */
