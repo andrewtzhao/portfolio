@@ -89,7 +89,10 @@ export function Paper({ site, tool, summary }: { site: Site; tool?: Show; summar
                 {p.title}
                 {p.tools && <em> | {p.tools}</em>}
               </h3>
-              <span>{p.year}{tool?.(p.id, p.title)}</span>
+              <span>
+                {[p.inProgress && site.style.status !== "hide" && "In progress", p.year].filter(Boolean).join(", ")}
+                {tool?.(p.id, p.title)}
+              </span>
             </div>
             {p.summary && <div className={styles.points}><ul><li>{p.summary}</li></ul></div>}
           </article>

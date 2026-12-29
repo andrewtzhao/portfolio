@@ -62,10 +62,11 @@ const CHOICES = {
   layout: ["big", "feature", "two", "three", "list"],
   photoShape: ["wide", "landscape", "square", "tall"],
   photoFit: ["fill", "fit"],
-  photoEdge: ["none", "line", "shadow"],
+  photoEdge: ["line", "none", "shadow"],
   photoColor: ["color", "gray", "wake"],
   card: ["plain", "outline", "filled"],
   hover: ["zoom", "none", "lift"],
+  status: ["groups", "label", "hide"],
   years: ["show", "hide"],
   summaries: ["show", "hide"],
   tools: ["hide", "show"],
@@ -152,7 +153,7 @@ export function cleanStyle(value: unknown): Style {
     version: VERSION,
     color: hex(v.color, COLORS[0].value),
     pageColor: hex(v.pageColor, "#eef2f6"),
-    inkColor: hex(v.inkColor, "#17191a"),
+    inkColor: hex(v.inkColor, "#1b1c1f"),
     exact: Object.fromEntries(
       Object.entries(RANGES).flatMap(([key, [low, high]]) => {
         const n = (v.exact as Record<string, unknown> | undefined)?.[key];

@@ -1,9 +1,11 @@
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #141516);
-  --ink: light-dark(#17191a, #eeefef);
-  --muted: light-dark(#62676a, #a0a5a8);
-  --line: light-dark(#e2e5e6, #2f3335);
+  --bg: light-dark(#ffffff, #08090a);
+  --ink: light-dark(#1b1c1f, #f7f8f8);
+  --muted: light-dark(#62666d, #8a8f98);
+  --line: light-dark(#e6e7ea, #23252a);
+  /* A step up from the page, behind photos and models */
+  --raised: light-dark(#f7f7f8, #0f1011);
   --danger: light-dark(#b42318, #f97066);
   --column: 800px;
 }

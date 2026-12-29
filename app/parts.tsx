@@ -81,3 +81,22 @@ export function Tools({ tools }: { tools: string }) {
     </span>
   );
 }
+
+/** A half-filled ring for in progress, a check for completed. */
+export function StatusIcon({ done }: { done: boolean }) {
+  return (
+    <svg className={done ? styles.statusDone : styles.statusOpen} viewBox="0 0 14 14" aria-hidden="true">
+      {done ? (
+        <>
+          <circle cx="7" cy="7" r="7" fill="currentColor" />
+          <path d="M4 7.2l2.1 2.1L10 5.4" fill="none" stroke="var(--page)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      ) : (
+        <>
+          <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M7 3.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" />
+        </>
+      )}
+    </svg>
+  );
+}

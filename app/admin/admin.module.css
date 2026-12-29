@@ -1161,6 +1161,15 @@
   background: color-mix(in srgb, var(--ink) 6%, var(--bg));
 }
 
+.canvas .statusPick {
+  display: inline-grid;
+}
+
+.statusPick button {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
 /* The reset button sits at the end of the setting's name. */
 .choices,
 .slider {

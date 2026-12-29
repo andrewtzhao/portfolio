@@ -22,6 +22,18 @@ export function withSlugs(projects: Project[]): (Project & { slug: string })[] {
 export const hasPage = (p: Project) => 
   Boolean(p.body || p.model || p.images.length || p.links.length || p.role || p.tools);
 
+type Group<T> = { key: "all" | "progress" | "done"; projects: T[] };
+
+/** In progress first, then completed. One group while nothing is in progress. */
+export function projectGroups<T extends Project>(projects: T[], { status }: Pick<Site["style"], "status">): Group<T>[] {
+  if (status !== "groups" || !projects.some((p) => p.inProgress)) return [{ key: "all", projects }];
+  const groups: Group<T>[] = [
+    { key: "progress", projects: projects.filter((p) => p.inProgress) },
+    { key: "done", projects: projects.filter((p) => !p.inProgress) },
+  ];
+  return groups.filter((g) => g.projects.length);
+}
+
 /** Every section on the home page, top to bottom. Anything missing from the saved order goes last. */
 export function sectionOrder({ order, sections }: Pick<Site, "order" | "sections">): string[] {
   const known = ["projects", "experience", ...sections.map((s) => s.id)];

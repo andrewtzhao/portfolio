@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Logo, Tools } from "@/app/parts";
+import { Logo, Tools, StatusIcon } from "@/app/parts";
 import site from "@/app/site.module.css";
 import { cleanUrl } from "@/lib/clean";
-import { sectionOrder } from "@/lib/projects";
+import { projectGroups, sectionOrder } from "@/lib/projects";
 import { styleProps, withLook, type Style } from "@/lib/style";
 import type { Experience, Project, Section, Site, SiteLink } from "@/lib/types";
 import { findLogo, logout, saveSite } from "./actions";
@@ -48,7 +48,7 @@ const idOf = (e: Entry) => e.id;
 
 const isBlank = (e: Entry) =>
   !Object.entries(e).some(
-    ([key, v]) => !["id", "kind", "size", "hidden", "look"].includes(key) && (typeof v === "string" ? v.trim() : Array.isArray(v) ? v.length : v),
+    ([key, v]) => !["id", "kind", "size", "hidden", "look", "inProgress"].includes(key) && (typeof v === "string" ? v.trim() : Array.isArray(v) ? v.length : v),
   );
 
 /** `project` is the page it is on, `panel` the settings it is inside. */
@@ -204,7 +204,9 @@ export function Editor({ initial }: { initial: Site }) {
       editList(kind, (all) => all.map((e) => (e.id === id ? change(e as T) : e)));
 
   const move = (kind: Kind, id: string, step: 1 | -1) => {
-    const all = draft[kind];
+    // Projects move within their own group.
+    const all: Entry[] =
+      kind === "projects" ? (projectGroups(draft.projects, draft.style).find((g) => g.projects.some((p) => p.id === id))?.projects ?? []) : draft[kind];
     const other = all[all.findIndex((e) => e.id === id) + step];
     if (!other) return;
     editList(kind, (now) => moveTo(now, idOf, id, other.id));
@@ -231,7 +233,7 @@ export function Editor({ initial }: { initial: Site }) {
 
   const addProject = () => {
     const id = newId();
-    const entry: Project = { id, title: "", year: "", summary: "", role: "", tools: "", body: "", links: [], images: [], model: null, size: "", look: {}, hidden: false };
+    const entry: Project = { id, title: "", year: "", summary: "", role: "", tools: "", body: "", links: [], images: [], model: null, size: "", look: {}, inProgress: false, hidden: false };
     editList("projects", (all) => [...all, entry]);
     go(id);
     focus(`${id}-title`);
@@ -452,7 +454,15 @@ export function Editor({ initial }: { initial: Site }) {
               editEntry={editEntry}
               open={go}
               move={move}
-              reorder={(kind, from, to) => editList(kind, (all) => moveTo(all, idOf, from, to))}
+              reorder={(kind, from, to) =>
+                editList(kind, (all) => {
+                  const moved = moveTo(all, idOf, from, to);
+                  if (kind !== "projects" || draft.style.status !== "groups") return moved;
+                  // Dropping onto the other group changes the status too.
+                  const { inProgress } = all.find((e) => e.id === to) as Project;
+                  return moved.map((e) => (e.id === from ? { ...(e as Project), inProgress } : e));
+                })
+              }
               remove={remove}
               addProject={addProject}
               addJob={addJob}
@@ -549,23 +559,40 @@ function HomeView(props: {
       >
         <IconButton id="add-projects" icon="plus" label="Add a project" onClick={props.addProject} />
       </SectionHead>
-      <div className={site.projects}>
-        {draft.projects.map((p, i) => (
-          <ProjectCard
-            key={p.id}
-            project={p}
-            showTools={draft.style.tools === "show"}
-            onChange={editEntry<Project>("projects", p.id)}
-            onOpen={() => props.open(p.id)}
-            onMove={(step) => props.move("projects", p.id, step)}
-            onRemove={() => props.remove("projects", p)}
-            first={i === 0}
-            last={i === draft.projects.length - 1}
-            itemProps={projects.itemProps(p.id)}
-            handleProps={projects.handleProps(p.id)}
-          />
-        ))}
-      </div>
+      {projectGroups(draft.projects, draft.style).map((group) => (
+        <div key={group.key} className={site.group}>
+          {group.key !== "all" && (
+            <h2 className={site.groupTitle}>
+              <StatusIcon done={group.key === "done"} />
+              <Edit
+                id={`${group.key}-title`}
+                label={group.key === "progress" ? "In progress title" : "Completed title"}
+                placeholder={group.key === "progress" ? "In progress title (optional)" : "Completed title (optional)"}
+                value={group.key === "progress" ? draft.progressTitle : draft.doneTitle}
+                onChange={(title) => set(group.key === "progress" ? { progressTitle: title } : { doneTitle: title })}
+              />
+            </h2>
+          )}
+          <div className={site.projects}>
+            {group.projects.map((p, i) => (
+              <ProjectCard
+                key={p.id}
+                project={p}
+                showTools={draft.style.tools === "show"}
+                label={p.inProgress && draft.style.status === "label"}
+                onChange={editEntry<Project>("projects", p.id)}
+                onOpen={() => props.open(p.id)}
+                onMove={(step) => props.move("projects", p.id, step)}
+                onRemove={() => props.remove("projects", p)}
+                first={i === 0}
+                last={i === group.projects.length - 1}
+                itemProps={projects.itemProps(p.id)}
+                handleProps={projects.handleProps(p.id)}
+              />
+            ))}
+          </div>
+        </div>
+      ))}
     </section>
   );
 
@@ -692,11 +719,12 @@ function HomeView(props: {
 function ProjectCard({
   project: p,
   showTools,
+  label,
   onChange,
   onOpen,
   itemProps,
   ...item
-}: ItemProps & { project: Project; showTools: boolean; onChange: Change<Project>; onOpen: () => void }) {
+}: ItemProps & { project: Project; showTools: boolean; label: boolean; onChange: Change<Project>; onOpen: () => void }) {
   const set = (patch: Partial<Project>) => onChange((now) => ({ ...now, ...patch }));
   const { busy, error, run } = useUploads();
   const add = (files: File[]) => {
@@ -709,6 +737,7 @@ function ProjectCard({
       return "";
     });
   };
+  const { focus } = useUi();
   const drop = useFileDrop(add);
   const cover = p.images[0];
   const name = p.title || "New project";
@@ -755,6 +784,16 @@ function ProjectCard({
             label={`Width on the home page: ${p.size === "wide" ? "full" : p.size || "automatic"}`}
             onClick={() => set({ size: p.size === "" ? "wide" : p.size === "wide" ? "half" : "" })}
           />
+          <IconButton
+            id={`${p.id}-status`}
+            icon={p.inProgress ? "clock" : "check"}
+            label={p.inProgress ? `${name} is in progress. Mark it completed` : `${name} is completed. Mark it in progress`}
+            data-tip={p.inProgress ? "In progress" : "Completed"}
+            onClick={() => {
+              set({ inProgress: !p.inProgress });
+              focus(`${p.id}-status`);
+            }}
+          />
           <HideButton name={name} hidden={p.hidden} onChange={(hidden) => set({ hidden })} />
           <MoveTools id={p.id} name={name} {...item} />
         </div>
@@ -765,6 +804,7 @@ function ProjectCard({
             <Edit id={`${p.id}-title`} label="Project title" placeholder="Project title" value={p.title} onChange={(title) => set({ title })} />
           </h3>
           <span className={site.date}>
+            {label && <span className={site.status}><StatusIcon done={false} />In progress</span>}
             <Edit id={`${p.id}-year`} label={`Year for ${name}`} placeholder="Year" value={p.year} onChange={(year) => set({ year })} />
           </span>
         </div>
@@ -985,6 +1025,17 @@ function ProjectView({
           </div>
           <div className={site.words}>
             <dl className={site.facts}>
+              <div>
+                <dt>Status</dt>
+                <dd className={cx(styles.scope, styles.statusPick)} role="group" aria-label="Status">
+                  <button type="button" aria-pressed={p.inProgress} onClick={() => set({ inProgress: true })}>
+                    In progress
+                  </button>
+                  <button type="button" aria-pressed={!p.inProgress} onClick={() => set({ inProgress: false })}>
+                    Completed
+                  </button>
+                </dd>
+              </div>
               {facts.map(([key, label, placeholder]) => (
                 <div key={key}>
                   <dt>{label}</dt>

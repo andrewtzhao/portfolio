@@ -36,7 +36,7 @@ export function trim(before: string, after: string): [string, string] {
 
 const FIELDS: Record<string, string> = {
   name: "Name", intro: "Intro", footer: "Footer", projectsTitle: "Projects title", experienceTitle: "Experience title",
-  title: "Title", year: "Year", summary: "Summary", role: "Role", tools: "Tools", body: "Writing", company: "Company",
+  progressTitle: "In progress title", doneTitle: "Completed title", title: "Title", year: "Year", summary: "Summary", role: "Role", tools: "Tools", body: "Writing", company: "Company",
   dates: "Dates", description: "Description", url: "Website", text: "Writing",
 };
 
@@ -49,10 +49,10 @@ export function findChanges(saved: Site, now: Site): Change[] {
   const add = (c: Omit<Change, "id">) => out.push({ ...c, id: `${c.view}/${c.where}/${c.what}/${out.length}` });
 
   /* The home page */
-  for (const key of ["name", "intro", "projectsTitle", "experienceTitle", "footer"] as const) {
+  for (const key of ["name", "intro", "projectsTitle", "experienceTitle", "progressTitle", "doneTitle", "footer"] as const) {
     if (saved[key] === now[key]) continue;
     const [before, after] = trim(saved[key], now[key]);
-    const field = { name: "name", intro: "intro", footer: "footer", projectsTitle: "projects-title", experienceTitle: "experience-title" }[key];
+    const field = { name: "name", intro: "intro", footer: "footer", projectsTitle: "projects-title", experienceTitle: "experience-title", progressTitle: "progress-title", doneTitle: "done-title" }[key];
     add({ where: "Home page", what: FIELDS[key], before, after, view: "", field, undo: (s) => ({ ...s, [key]: saved[key] }) });
   }
   if (!same(saved.links, now.links))
@@ -89,6 +89,7 @@ export function findChanges(saved: Site, now: Site): Change[] {
         const base = { where, view, undo };
         if (field === "look") styles(old1 as Partial<Style>, value as Partial<Style>, base, (s, change) => put(s, (all) => all.map((x) => (x.id === e.id ? ({ ...x, look: change((x as Project).look) } as Entry) : x))));
         else if (field === "hidden") add({ ...base, what: "On the site", before: old1 ? "Hidden" : "Shown", after: value ? "Hidden" : "Shown" });
+        else if (field === "inProgress") add({ ...base, what: "Status", before: old1 ? "In progress" : "Completed", after: value ? "In progress" : "Completed" });
         else if (field === "size") add({ ...base, view: "", what: "Size on the home page", before: String(old1 || "automatic"), after: String(value || "automatic") });
         else if (field === "logo") add({ ...base, what: "Logo", before: old1 ? "A logo" : "None", after: !value ? "None" : old1 ? "A different logo" : "Added" });
         else if (field === "model") add({ ...base, what: "3D model", before: old1 ? "A model" : "None", after: !value ? "Removed" : old1 ? "Changed" : "Added" });

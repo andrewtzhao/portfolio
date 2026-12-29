@@ -11,9 +11,9 @@ export default async function ShareImage() {
   const { name, intro } = await readPublicSite();
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: 88, background: "#fff", color: "#17191a" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", padding: 88, background: "#fff", color: "#1b1c1f" }}>
         <div style={{ fontSize: 76, letterSpacing: -2 }}>{name}</div>
-        <div style={{ marginTop: 20, fontSize: 34, lineHeight: 1.4, color: "#62676a" }}>{intro.split("\n")[0].slice(0, 150)}</div>
+        <div style={{ marginTop: 20, fontSize: 34, lineHeight: 1.4, color: "#62666d" }}>{intro.split("\n")[0].slice(0, 150)}</div>
       </div>
     ),
     size,

@@ -23,7 +23,7 @@ export function Live({ html, color = "#33393f" }: { html: string; color?: string
   const doc = useMemo(
     () => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <style>
-:root{color-scheme:light dark;--ink:light-dark(#17191a,#eeefef);--muted:light-dark(#62676a,#a0a5a8);--line:light-dark(#e2e5e6,#2f3335);--accent:${color}}
+:root{color-scheme:light dark;--ink:light-dark(#1b1c1f,#f7f8f8);--muted:light-dark(#62666d,#8a8f98);--line:light-dark(#e6e7ea,#23252a);--accent:${color}}
 *{box-sizing:border-box}body{margin:0;color:var(--ink);font:15px/1.5 system-ui,sans-serif}canvas,svg,img{display:block;max-width:100%}
 </style>
 <script>{const send=()=>parent.postMessage({liveHeight:document.documentElement.offsetHeight},"*");addEventListener("message",send);addEventListener("load",send);new ResizeObserver(send).observe(document.documentElement)}</script>

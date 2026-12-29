@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { hasPage, sectionOrder, withSlugs } from "@/lib/projects";
+import { hasPage, projectGroups, sectionOrder, withSlugs } from "@/lib/projects";
 import { readPublicSite } from "@/lib/store";
 import type { Section, Site } from "@/lib/types";
-import { Links, Logo, Tools } from "./parts";
+import { Links, Logo, StatusIcon, Tools } from "./parts";
 import { Shell } from "./shell";
 import styles from "./site.module.css";
 import { Blocks, Rich, Writeup } from "./writeup";
@@ -54,39 +54,58 @@ function Projects({ site }: { site: Site }) {
   return (
     <section id="projects" className={styles.section} aria-label={site.projectsTitle || "Projects"} data-part="section">
       {site.projectsTitle && <h2 className={styles.heading}>{site.projectsTitle}</h2>}
-      <div className={styles.projects}>
-        {withSlugs(site.projects).map((p, i) => {
-          const cover = p.images[0];
-          const content = (
-            <>
-              {cover && (
-                <span className={styles.cover} data-part="cover">
-                  <img src={cover.src} alt="" loading={i === 0 ? "eager" : "lazy"} />
-                  {p.model && <span className={styles.has3d}>3D</span>}
-                </span>
-              )}
-              <span className={styles.info}>
-                <span className={styles.row}>
-                  <h3 className={styles.title}>{p.title}</h3>
-                  {p.year && <span className={styles.date}>{p.year}</span>}
-                </span>
-                {p.summary && <span className={styles.text}>{p.summary}</span>}
-                {site.style.tools === "show" && <Tools tools={p.tools} />}
-              </span>
-            </>
-          );
-          const shared = { className: styles.project, "data-size": p.size || undefined, "data-part": "project" };
-          return hasPage(p) ? (
-            <Link key={p.id} href={`/projects/${p.slug}`} {...shared}>
-              {content}
-            </Link>
-          ) : (
-            <div key={p.id} {...shared}>
-              {content}
-            </div>
-          );
-        })}
-      </div>
+      {projectGroups(withSlugs(site.projects), site.style).map((group, g) => {
+        const title = { all: "", progress: site.progressTitle, done: site.doneTitle }[group.key];
+        return (
+          <div key={group.key} className={styles.group} data-part="group">
+            {title && (
+              <h2 className={styles.groupTitle}>
+                <StatusIcon done={group.key === "done"} />
+                {title}
+              </h2>
+            )}
+            <div className={styles.projects}>
+            {group.projects.map((p, i) => {
+              const cover = p.images[0];
+              const label = p.inProgress && site.style.status === "label";
+              const content = (
+                <>
+                  {cover && (
+                    <span className={styles.cover} data-part="cover">
+                      <img src={cover.src} alt="" loading={g === 0 && i === 0 ? "eager" : "lazy"} />
+                      {p.model && <span className={styles.has3d}>3D</span>}
+                    </span>
+                  )}
+                  <span className={styles.info}>
+                    <span className={styles.row}>
+                      <h3 className={styles.title}>{p.title}</h3>
+                      {(p.year || label) && (
+                        <span className={styles.date}>
+                          {label && <span className={styles.status}><StatusIcon done={false} />In progress</span>}
+                          {p.year}
+                        </span>
+                      )}
+                    </span>
+                    {p.summary && <span className={styles.text}>{p.summary}</span>}
+                    {site.style.tools === "show" && <Tools tools={p.tools} />}
+                  </span>
+                </>
+              );
+              const shared = { className: styles.project, "data-size": p.size || undefined, "data-part": "project" };
+              return hasPage(p) ? (
+                <Link key={p.id} href={`/projects/${p.slug}`} {...shared}>
+                  {content}
+                </Link>
+              ) : (
+                <div key={p.id} {...shared}>
+                  {content}
+                </div>
+              );
+            })}
+          </div>
+          </div>
+        );
+      })}
     </section>
   );
 }

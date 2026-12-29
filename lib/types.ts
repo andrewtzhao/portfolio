@@ -28,6 +28,8 @@ export type Project = {
   size: "" | "wide" | "half";
   /** Style settings that are different on this project's page. */
   look: Partial<Style>;
+  /** Still being worked on. Everything else counts as completed. */
+  inProgress: boolean;
   hidden: boolean;
 };
 
@@ -66,6 +68,9 @@ export type Site = {
   /** Section titles. Blank hides them. */
   projectsTitle: string;
   experienceTitle: string;
+  /** Titles of the two groups of projects, once something is in progress. */
+  progressTitle: string;
+  doneTitle: string;
   projects: Project[];
   experience: Experience[];
   sections: Section[];

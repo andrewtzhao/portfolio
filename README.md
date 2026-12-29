@@ -33,6 +33,7 @@ The editor looks like the site. Click any text, photo, link or logo to change it
 
 - **The dot by Save** is green when everything is live. When it is amber, click it to see what changed, undo one change, or open an earlier version.
 - **Style** (the sliders icon) has colors, fonts, exact sizes, layouts and more. Open a project first to give that project its own look.
+- **In progress or completed:** the check mark on a project switches it. Once one is in progress, the home page shows two groups. **Style > Projects** can show a label instead.
 - **3D models:** open a project and add an STL or GLB file. Visitors can turn it, see its size, and take it apart if it has separate parts.
 - **Sections:** add education, skills, awards or your own at the bottom of the page. The arrows move them, and the eye hides anything from the site.
 - **Writing** can hold headings, lists, quotes, spec tables, videos, code and interactive demos.

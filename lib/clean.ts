@@ -92,6 +92,8 @@ export function cleanSite(value: unknown): Site {
     style: cleanStyle(v.style),
     projectsTitle: text(v.projectsTitle),
     experienceTitle: typeof v.experienceTitle === "string" ? text(v.experienceTitle) : "Experience",
+    progressTitle: typeof v.progressTitle === "string" ? text(v.progressTitle) : "In progress",
+    doneTitle: typeof v.doneTitle === "string" ? text(v.doneTitle) : "Completed",
     footer: text(v.footer, 500),
     links: cleanLinks(v.links),
     projects: list(v.projects)
@@ -110,6 +112,7 @@ export function cleanSite(value: unknown): Site {
         model: cleanModel(p.model),
         size: (p.size === "wide" || p.size === "half" ? p.size : "") as Project["size"],
         look: cleanLook(p.look),
+        inProgress: p.inProgress === true,
         hidden: p.hidden === true,
       }))
       .filter((p) => p.title),

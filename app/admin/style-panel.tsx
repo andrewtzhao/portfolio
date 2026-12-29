@@ -217,8 +217,8 @@ const OPTIONS: Options = {
   photoEdge: {
     name: "Photo edge",
     choices: {
-      none: ["None", draw(box(8, 6, 24, 17, 0.5))],
       line: ["Thin line", draw([box(8, 6, 24, 17, 0.25), outline(8, 6, 24, 17)])],
+      none: ["None", draw(box(8, 6, 24, 17, 0.5))],
       shadow: ["Shadow", draw([box(10, 10, 24, 17, 0.25), box(8, 6, 24, 17)])],
     },
   },
@@ -228,6 +228,14 @@ const OPTIONS: Options = {
       color: ["In color", <Icon key="i" name="color" />],
       gray: ["Black and white", <Icon key="i" name="auto" />],
       wake: ["Color on mouse over", <Icon key="i" name="sun" />],
+    },
+  },
+  status: {
+    name: "In progress and completed",
+    choices: {
+      groups: ["Two groups", draw([box(6, 2, 10, 2), box(6, 6, 13, 7, 0.5), box(6, 17, 10, 2), box(6, 21, 13, 7, 0.5), box(21, 21, 13, 7, 0.5)])],
+      label: ["Label", draw([box(8, 4, 24, 14, 0.4), box(8, 22, 10, 2.5), box(23, 22, 9, 2.5)])],
+      hide: ["Hidden", <Icon key="i" name="hidden" />],
     },
   },
   years: {
@@ -386,7 +394,7 @@ const OPTIONS: Options = {
 /* Exact sizes, and what the ready-made ones come to. */
 const EXACT: Record<RangeKey, { name: string; unit: string; base: (s: Style) => number }> = {
   name: { name: "Name size", unit: "px", base: (s) => ({ small: 30, medium: 44, large: 64, huge: 112 })[s.nameSize] },
-  text: { name: "Text size", unit: "px", base: (s) => ({ small: 15, medium: 16, large: 18 })[s.textSize] },
+  text: { name: "Text size", unit: "px", base: (s) => ({ small: 14, medium: 15, large: 17 })[s.textSize] },
   leading: { name: "Line height", unit: "", base: () => 1.6 },
   tracking: { name: "Letter spacing", unit: "em", base: () => 0 },
   portrait: { name: "Photo size", unit: "px", base: () => 104 },
@@ -394,7 +402,7 @@ const EXACT: Record<RangeKey, { name: string; unit: string; base: (s: Style) => 
   logo: { name: "Logo size", unit: "px", base: (s) => ({ small: 36, medium: 48, large: 64 })[s.logoSize] },
   column: { name: "Page width", unit: "px", base: (s) => ({ narrow: 640, normal: 800, wide: 1120 })[s.width] },
   space: { name: "Spacing", unit: "x", base: (s) => ({ tight: 0.65, normal: 1, airy: 1.5 })[s.spacing] },
-  radius: { name: "Corner size", unit: "px", base: (s) => ({ square: 0, soft: 6, round: 18 })[s.corners] },
+  radius: { name: "Corner size", unit: "px", base: (s) => ({ square: 0, soft: 8, round: 18 })[s.corners] },
 };
 
 const OTHER_NAMES: Record<string, string> = {
@@ -433,7 +441,7 @@ const TABS: { id: string; icon: IconName; name: string; on: "both" | "site" | "p
     icon: "bullet",
     name: "Projects on the home page",
     on: "site",
-    rows: ["layout", { exact: "gap" }, "photoShape", "photoFit", "photoEdge", "photoColor", "card", "hover", "years", "summaries", "tools"],
+    rows: ["layout", { exact: "gap" }, "photoShape", "photoFit", "photoEdge", "photoColor", "card", "hover", "status", "years", "summaries", "tools"],
   },
   { id: "project", icon: "cube", name: "Project pages", on: "both", rows: ["projectLayout", "gallery", "facts", "modelLook", "modelSizes", "modelSpin", "modelBack", "nextLink"] },
   { id: "experience", icon: "work", name: "Experience", on: "site", rows: ["jobs", "dates", "jobLines", "logoShape", "logoColor", "logoSize", { exact: "logo" }] },

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { hasPage, withSlugs } from "@/lib/projects";
+import { hasPage, projectGroups, withSlugs } from "@/lib/projects";
 import { readPublicSite } from "@/lib/store";
 import { withLook } from "@/lib/style";
 import type { SiteImage } from "@/lib/types";
 import { ModelViewer } from "../../model-viewer";
-import { Links, photoClass } from "../../parts";
+import { Links, photoClass, StatusIcon } from "../../parts";
 import { Shell } from "../../shell";
 import styles from "../../site.module.css";
 import { Rich, Writeup } from "../../writeup";
@@ -18,7 +18,8 @@ type Props = { params: Promise<{ slug: string }> };
 async function load({ params }: Props) {
   const { slug } = await params;
   const site = await readPublicSite();
-  const projects = withSlugs(site.projects).filter(hasPage);
+  // The same order as the home page, so "next" is the next one there.
+  const projects = projectGroups(withSlugs(site.projects), site.style).flatMap((g) => g.projects).filter(hasPage);
   const index = projects.findIndex((p) => p.slug === slug);
   if (index === -1) notFound();
   const next = projects.length > 1 ? projects[(index + 1) % projects.length] : null;
@@ -58,6 +59,7 @@ export default async function ProjectPage(props: Props) {
   // A photo header on a project shows that project.
   const banner = project.look.header === "photo" ? (project.images[0] ?? site.banner) : site.banner;
   const facts = [
+    ["Status", project.inProgress && site.style.status !== "hide" ? "In progress" : ""],
     ["Year", project.year],
     ["Role", project.role],
     ["Tools", project.tools],
@@ -107,7 +109,10 @@ export default async function ProjectPage(props: Props) {
                 {facts.map(([label, value]) => (
                   <div key={label}>
                     <dt>{label}</dt>
-                    <dd>{value}</dd>
+                    <dd className={label === "Status" ? styles.status : undefined}>
+                      {label === "Status" && <StatusIcon done={false} />}
+                      {value}
+                    </dd>
                   </div>
                 ))}
               </dl>

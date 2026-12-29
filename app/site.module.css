@@ -1,15 +1,15 @@
 /* Everything the style settings change is set here, on the frame. See lib/style.ts. */
 
 .frame {
-  --radius: 6px;
+  --radius: 8px;
   --space: 1;
-  --weight: 560;
+  --weight: 550;
   --page: var(--bg);
-  --name: clamp(26px, 3.4vw, 30px);
+  --name: clamp(27px, 3.4vw, 32px);
   --photo: 3 / 2;
   --logo: 36px;
-  --title: 1.0625em;
-  --heading: 0.94em;
+  --title: 1.0667em;
+  --heading: 0.9333em;
   /* The main color, dark or light enough to read as text. */
   --accent-ink: light-dark(
     color-mix(in oklab, var(--accent) 80%, #000),
@@ -20,10 +20,10 @@
   background: var(--page);
   color: var(--ink);
   font-family: var(--body);
-  font-size: var(--size, 16px);
+  font-size: var(--size, 15px);
   font-stretch: var(--body-width);
   line-height: var(--leading, 1.6);
-  letter-spacing: var(--tracking, normal);
+  letter-spacing: var(--tracking, -0.011em);
   overflow-wrap: anywhere;
 }
 
@@ -68,9 +68,9 @@
 .frame[data-weight="light"] { --weight: 350; }
 .frame[data-weight="bold"] { --weight: 680; }
 .frame[data-weight="black"] { --weight: 850; }
-.frame[data-text-size="small"] { --size: 15px; }
-.frame[data-text-size="large"] { --size: 18px; }
-.frame[data-name-size="small"] { --display-tracking: -0.02em !important; }
+.frame[data-text-size="small"] { --size: 14px; }
+.frame[data-text-size="large"] { --size: 17px; }
+.frame[data-name-size="small"] { --display-tracking: -0.022em !important; }
 .frame[data-name-size="medium"] { --name: clamp(32px, 5vw, 44px); }
 .frame[data-name-size="large"] { --name: clamp(38px, 7vw, 64px); }
 .frame[data-name-size="huge"] { --name: clamp(46px, 11vw, 112px); }
@@ -107,7 +107,7 @@
 .sections {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: calc(var(--space) * 112px);
+  gap: calc(var(--space) * 104px);
 }
 
 /* Section titles beside the section instead of above it */
@@ -163,7 +163,7 @@
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--page) 88%, transparent);
   backdrop-filter: blur(12px);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .nav > .inner {
@@ -335,11 +335,11 @@
   padding: 6px 13px;
   border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
   border-radius: var(--radius);
-  font-size: 15px;
-  font-weight: 450;
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1.3;
   text-decoration: none;
-  transition: background-color 0.15s;
+  transition: background-color 0.15s, color 0.15s;
 }
 
 .link:hover {
@@ -370,18 +370,11 @@
   padding-inline: 0;
   border-color: transparent;
   background: none;
+  color: var(--soft);
 }
 
-.frame[data-links="text"] .band .linkLabel {
-  text-decoration: underline;
-  text-decoration-color: transparent;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 5px;
-  transition: text-decoration-color 0.15s;
-}
-
-.frame[data-links="text"] .band .link:hover .linkLabel {
-  text-decoration-color: currentColor;
+.frame[data-links="text"] .band .link:hover {
+  color: inherit;
 }
 
 /* The name of the link is still there for screen readers. */
@@ -454,6 +447,43 @@
   gap: calc(var(--space) * 32px);
 }
 
+.group + .group {
+  margin-top: calc(var(--space) * 88px);
+}
+
+.groupTitle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: calc(var(--space) * 20px);
+  font-family: var(--display);
+  font-size: var(--heading);
+  font-stretch: var(--display-width);
+  font-weight: 520;
+  line-height: 1.4;
+}
+
+.statusOpen,
+.statusDone {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.statusOpen {
+  color: light-dark(#d99000, #f0bf00);
+}
+
+.statusDone {
+  color: var(--muted);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .project {
   display: block;
   min-width: 0;
@@ -470,9 +500,9 @@
   display: block;
   overflow: hidden;
   aspect-ratio: var(--photo);
-  margin-bottom: 16px;
+  margin-bottom: 14px;
   border-radius: var(--radius);
-  background: var(--line);
+  background: var(--raised);
 }
 
 .cover img {
@@ -487,8 +517,24 @@
   object-fit: contain;
 }
 
-.frame[data-photo-edge="line"] :is(.cover, .photos img, .modelBox) {
-  box-shadow: 0 0 0 1px var(--line);
+.frame[data-photo-edge="line"] :is(.photos img, .modelBox) {
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+
+/* On top of the photo, so it stays crisp on any picture */
+.frame[data-photo-edge="line"] .cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line);
+  pointer-events: none;
+  transition: box-shadow 0.2s;
+}
+
+.frame[data-photo-edge="line"] a.project:hover .cover::after {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 26%, transparent);
 }
 
 .frame[data-photo-edge="shadow"] :is(.cover, .photos img, .modelBox) {
@@ -520,7 +566,7 @@
   border-radius: 6px;
   background: var(--bg);
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 520;
 }
 
 .frame[data-hover="zoom"] a.project:hover .cover img {
@@ -590,15 +636,19 @@
   font-stretch: var(--display-width);
   font-weight: min(var(--weight), 700);
   line-height: 1.4;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.014em;
 }
 
-a.project:hover .title,
-.job .title a:hover,
-.entry .title a:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 5px;
+:is(.project, .job, .entry) :is(.date, .text, a) {
+  transition: color 0.2s;
+}
+
+a.project:hover :is(.date, .text) {
+  color: var(--ink);
+}
+
+:is(.job, .entry) .title a:hover {
+  color: var(--muted);
 }
 
 a.project:focus-visible {
@@ -607,11 +657,15 @@ a.project:focus-visible {
 
 .date {
   flex-shrink: 0;
-  max-width: 45%;
+  max-width: 55%;
   color: var(--muted);
   font-size: 0.94em;
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+.date .status {
+  margin-right: 14px;
 }
 
 .text {
@@ -655,7 +709,8 @@ a.project:focus-visible {
   font-family: var(--display);
   font-size: var(--heading);
   font-stretch: var(--display-width);
-  line-height: 1.3;
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .frame[data-headings="loud"] .heading {
@@ -824,10 +879,11 @@ a.project:focus-visible {
 .back {
   margin-bottom: clamp(40px, 8vh, 72px);
   color: var(--soft);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .back a {
+  transition: color 0.15s;
   text-decoration: none;
 }
 
@@ -837,8 +893,7 @@ a.project:focus-visible {
 }
 
 .back a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  color: var(--ink);
 }
 
 .photos {
@@ -965,7 +1020,7 @@ a.project:focus-visible {
 
 .facts dt {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 0.9333em;
 }
 
 .facts dd {
@@ -1074,7 +1129,7 @@ a.project:focus-visible {
   overflow: hidden;
   aspect-ratio: 3 / 2;
   border-radius: var(--radius);
-  background: light-dark(#f2f2f0, #202325);
+  background: var(--raised);
   color: var(--ink);
   cursor: grab;
   user-select: none;
@@ -1196,9 +1251,7 @@ a.project:focus-visible {
 }
 
 .next a:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 5px;
+  color: var(--muted);
 }
 
 .footer {
