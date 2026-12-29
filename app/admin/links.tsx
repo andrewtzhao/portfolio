@@ -11,12 +11,10 @@ import { cx, DoneButton, Field, FileButton, Icon, IconButton, useUi, useUploads 
 export function EditLinks({
   id,
   links,
-  hint,
   onChange,
 }: {
   id: string;
   links: SiteLink[];
-  hint?: string;
   /** Gets the current list, so a late upload never overwrites newer edits. */
   onChange: (change: (now: SiteLink[]) => SiteLink[]) => void;
 }) {
@@ -124,7 +122,6 @@ export function EditLinks({
               onChange={(url) => patch({ url })}
             />
           </div>
-          {hint && <p className={styles.hint}>{hint}</p>}
           <p className={styles.error} role="alert">
             {error}
           </p>

@@ -1,4 +1,4 @@
-import type { SiteLink } from "@/lib/types";
+import type { SiteImage, SiteLink } from "@/lib/types";
 import styles from "./site.module.css";
 
 const ICONS: [test: RegExp, path: string][] = [
@@ -19,7 +19,7 @@ const ICONS: [test: RegExp, path: string][] = [
     "M2 4h20a2 2 0 0 1 2 2v.4l-12 7.2L0 6.4V6a2 2 0 0 1 2-2Zm22 4.7V18a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V8.7l12 7.2 12-7.2Z",
   ],
   [
-    /\.pdf($|[?#])/i,
+    /\.pdf($|[?#])|^\/resume$/i,
     "M5 0h9v7h7v15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2Zm11 0 5 5h-5V0ZM7 11v2h10v-2H7Zm0 5v2h7v-2H7Z",
   ],
 ];
@@ -36,10 +36,14 @@ export function LinkIcon({ url }: { url: string }) {
   );
 }
 
+/** Upright photos sit two to a row, unless you chose a size. */
+export const photoClass = ({ size, width, height }: SiteImage) =>
+  size === "wide" ? styles.full : size === "half" ? styles.half : height > width ? styles.tall : styles.wide;
+
 export function Links({ links }: { links: SiteLink[] }) {
   if (!links.length) return null;
   return (
-    <ul className={styles.links}>
+    <ul className={styles.links} data-part="links">
       {links.map((link) => (
         <li key={link.label + link.url}>
           <a href={link.url} className={styles.link}>

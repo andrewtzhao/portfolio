@@ -1,5 +1,6 @@
 "use client";
 
+import { photoClass } from "@/app/parts";
 import site from "@/app/site.module.css";
 import type { SiteImage } from "@/lib/types";
 import styles from "./admin.module.css";
@@ -45,7 +46,7 @@ export function EditPhotos({
                 key={image.src}
                 data-item
                 {...itemProps(image.src)}
-                className={cx(image.height > image.width ? site.tall : site.wide, styles.item)}
+                className={cx(photoClass(image), styles.item)}
               >
                 <div className={styles.photoFrame}>
                   <img src={image.src} width={image.width} height={image.height} alt="" />
@@ -82,6 +83,14 @@ export function EditPhotos({
                         />
                       </>
                     )}
+                    <IconButton
+                      icon="size"
+                      label={`Photo width: ${image.size === "wide" ? "full" : (image.size ?? "automatic")}`}
+                      onClick={() => {
+                        const size = image.size === "wide" ? ("half" as const) : image.size ? undefined : ("wide" as const);
+                        onChange((now) => now.map((x) => (x.src === image.src ? { ...x, size } : x)));
+                      }}
+                    />
                     {i > 0 && (
                       <IconButton
                         icon="star"

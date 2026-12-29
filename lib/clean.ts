@@ -1,5 +1,9 @@
-import { cleanStyle } from "./style";
-import type { Site, SiteImage, SiteLink } from "./types";
+import { sectionOrder } from "./projects";
+import { cleanLook, cleanStyle } from "./style";
+import type { Project, Section, Site, SiteImage, SiteLink, SiteModel } from "./types";
+
+export const MAX_BODY = 60000;
+export const MAX_CODE = 50000;
 
 type Dict = Record<string, unknown>;
 
@@ -15,7 +19,8 @@ const UPLOAD =
 export function cleanUrl(value: unknown): string {
   const raw = text(value, 1000);
   if (!raw) return "";
-  if (UPLOAD.test(raw)) return raw;
+  if (UPLOAD.test(raw) || raw === "/resume") return raw;
+  if (raw === "https://example.com/resume.pdf") return "/resume"; // the placeholder this site came with
   if (/^[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$/.test(raw)) return `mailto:${raw}`;
   const full = /^(https?:|mailto:)/i.test(raw) ? raw : `https://${raw}`;
   try {
@@ -34,8 +39,37 @@ function cleanImage(value: unknown): SiteImage | null {
   const width = Math.round(Number(v.width));
   const height = Math.round(Number(v.height));
   if (!UPLOAD.test(src) || !(width > 0) || !(height > 0)) return null;
-  return { src, width, height, caption: text(v.caption) };
+  const size = v.size === "wide" || v.size === "half" ? { size: v.size as "wide" | "half" } : {};
+  return { src, width, height, caption: text(v.caption), ...size };
 }
+
+function cleanModel(value: unknown): SiteModel | null {
+  const v = dict(value);
+  const src = text(v.src, 1000);
+  return UPLOAD.test(src) && src.endsWith(".glb") ? { src, unit: v.unit === "in" ? "in" : "mm" } : null;
+}
+
+const strings = (v: unknown) => (Array.isArray(v) ? v.slice(0, 1000).map((x) => text(x)).filter(Boolean) : []);
+
+const cleanSections = (value: unknown): Section[] =>
+  list(value)
+    .map((s) => ({
+      id: text(s.id) || crypto.randomUUID(),
+      kind: (s.kind === "skills" || s.kind === "text" ? s.kind : "list") as Section["kind"],
+      title: text(s.title),
+      text: text(s.text, MAX_BODY),
+      items: list(s.items)
+        .map((i) => ({
+          id: text(i.id) || crypto.randomUUID(),
+          title: text(i.title),
+          detail: text(i.detail, 2000),
+          date: text(i.date),
+          url: cleanUrl(i.url),
+        }))
+        .filter((i) => i.title || i.detail),
+      hidden: s.hidden === true,
+    }))
+    .filter((s) => s.title || s.text || s.items.length);
 
 const cleanLinks = (value: unknown): SiteLink[] =>
   list(value)
@@ -45,6 +79,11 @@ const cleanLinks = (value: unknown): SiteLink[] =>
 /** Turns whatever the browser sent into a well-formed Site. Blank entries are dropped. */
 export function cleanSite(value: unknown): Site {
   const v = dict(value);
+  const sections = cleanSections(v.sections);
+  // The order used to be a style setting.
+  const order = Array.isArray(v.order) ? strings(v.order) : dict(v.style).order === "experience" ? ["experience"] : [];
+  const resume = dict(v.resume);
+  const code = dict(v.code);
   return {
     name: text(v.name) || "Your Name",
     intro: text(v.intro, 3000),
@@ -63,11 +102,15 @@ export function cleanSite(value: unknown): Site {
         summary: text(p.summary, 1000),
         role: text(p.role),
         tools: text(p.tools, 500),
-        body: text(p.body, 30000),
+        body: text(p.body, MAX_BODY),
         links: cleanLinks(p.links),
         images: list(p.images)
           .map(cleanImage)
           .filter((image) => image !== null),
+        model: cleanModel(p.model),
+        size: (p.size === "wide" || p.size === "half" ? p.size : "") as Project["size"],
+        look: cleanLook(p.look),
+        hidden: p.hidden === true,
       }))
       .filter((p) => p.title),
     experience: list(v.experience)
@@ -79,7 +122,12 @@ export function cleanSite(value: unknown): Site {
         description: text(e.description, 3000),
         url: cleanUrl(e.url),
         logo: UPLOAD.test(text(e.logo, 1000)) ? text(e.logo, 1000) : "",
+        hidden: e.hidden === true,
       }))
       .filter((e) => e.role || e.company),
+    sections,
+    order: sectionOrder({ order, sections }),
+    resume: { summary: text(resume.summary, 3000), hidden: strings(resume.hidden) },
+    code: { css: text(code.css, MAX_CODE), js: text(code.js, MAX_CODE) },
   };
 }

@@ -1,4 +1,4 @@
-import type { Project } from "./types";
+import type { Project, Site } from "./types";
 
 /** Page addresses come from the title: "Solar Car" lives at /projects/solar-car. */
 export function withSlugs(projects: Project[]): (Project & { slug: string })[] {
@@ -19,4 +19,20 @@ export function withSlugs(projects: Project[]): (Project & { slug: string })[] {
 }
 
 /** A project only gets its own page once there is more to say than the summary. */
-export const hasPage = (p: Project) => Boolean(p.body || p.images.length || p.links.length || p.role || p.tools);
+export const hasPage = (p: Project) => 
+  Boolean(p.body || p.model || p.images.length || p.links.length || p.role || p.tools);
+
+/** Every section on the home page, top to bottom. Anything missing from the saved order goes last. */
+export function sectionOrder({ order, sections }: Pick<Site, "order" | "sections">): string[] {
+  const known = ["projects", "experience", ...sections.map((s) => s.id)];
+  const kept = [...new Set(order)].filter((id) => known.includes(id));
+  return [...kept, ...known.filter((id) => !kept.includes(id))];
+}
+
+/** What visitors get to see. */
+export const withoutHidden = (s: Site): Site => ({
+  ...s,
+  projects: s.projects.filter((p) => !p.hidden),
+  experience: s.experience.filter((e) => !e.hidden),
+  sections: s.sections.filter((x) => !x.hidden),
+});

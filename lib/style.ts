@@ -35,35 +35,79 @@ export function fontStyle(id: FontId): CSSProperties {
 
 /** Every setting and what it can be. The first value is the default. */
 const CHOICES = {
-  header: ["plain", "solid", "photo"],
-  align: ["left", "center"],
-  headerSize: ["normal", "compact", "tall"],
-  portrait: ["circle", "match", "square"],
-  links: ["text", "outline", "solid", "icons"],
+  page: ["plain", "tint", "custom"],
+  theme: ["auto", "light", "dark"],
+  ink: ["auto", "custom"],
+  titleColor: ["ink", "accent"],
+  pattern: ["none", "grid", "dots", "lines"],
 
   headingFont: FONT_IDS,
   bodyFont: FONT_IDS,
   nameSize: ["small", "medium", "large", "huge"],
   headings: ["quiet", "loud"],
   weight: ["medium", "light", "bold", "black"],
+  slant: ["none", "italic"],
+  letterCase: ["normal", "lower", "upper"],
   textSize: ["medium", "small", "large"],
+
+  header: ["plain", "solid", "photo"],
+  nav: ["hide", "show"],
+  align: ["left", "center"],
+  headerSize: ["normal", "compact", "tall"],
+  headerLine: ["none", "line"],
+  links: ["text", "outline", "solid", "icons"],
+  portrait: ["circle", "match", "square"],
+  portraitSide: ["right", "left"],
 
   layout: ["big", "feature", "two", "three", "list"],
   photoShape: ["wide", "landscape", "square", "tall"],
+  photoFit: ["fill", "fit"],
+  photoEdge: ["none", "line", "shadow"],
+  photoColor: ["color", "gray", "wake"],
   card: ["plain", "outline", "filled"],
   hover: ["zoom", "none", "lift"],
+  years: ["show", "hide"],
+  summaries: ["show", "hide"],
   tools: ["hide", "show"],
 
-  jobs: ["list", "cards", "timeline"],
-  logoSize: ["small", "medium", "large"],
+  projectLayout: ["pictures", "writing", "side"],
+  gallery: ["grid", "stack", "strip"],
+  facts: ["row", "table"],
+  nextLink: ["show", "hide"],
+  modelLook: ["drawing", "solid", "xray"],
+  modelSizes: ["show", "hide"],
+  modelSpin: ["slow", "none"],
+  modelBack: ["tile", "none"],
 
-  order: ["projects", "experience"],
-  page: ["plain", "tint", "custom"],
-  theme: ["auto", "light", "dark"],
-  corners: ["soft", "square", "round"],
-  spacing: ["normal", "tight", "airy"],
+  jobs: ["list", "cards", "timeline"],
+  dates: ["right", "left", "below"],
+  logoSize: ["small", "medium", "large"],
+  logoShape: ["match", "circle", "hide"],
+  logoColor: ["color", "gray"],
+  jobLines: ["none", "line"],
+
   width: ["normal", "narrow", "wide"],
+  sectionLayout: ["stack", "side"],
+  sectionLines: ["none", "line"],
+  spacing: ["normal", "tight", "airy"],
+  corners: ["soft", "square", "round"],
+  motion: ["none", "fade"],
 } as const;
+
+/** Exact values that replace the ready-made sizes above: lowest, highest, step. */
+export const RANGES = {
+  name: [18, 140, 1],
+  text: [13, 22, 0.5],
+  leading: [1.2, 2.1, 0.05],
+  tracking: [-0.05, 0.12, 0.005],
+  portrait: [40, 320, 4],
+  gap: [0, 160, 4],
+  logo: [16, 110, 2],
+  column: [480, 1400, 10],
+  space: [0.3, 3, 0.05],
+  radius: [0, 48, 1],
+} as const;
+export type RangeKey = keyof typeof RANGES;
 
 /** Raise this to put every saved site back on the defaults. */
 const VERSION = 2;
@@ -75,6 +119,9 @@ export type Style = { [K in keyof Choices]: Choices[K][number] } & {
   color: string;
   /** "#rrggbb", used when `page` is "custom". */
   pageColor: string;
+  /** "#rrggbb", used when `ink` is "custom". */
+  inkColor: string;
+  exact: Partial<Record<RangeKey, number>>;
 };
 
 export const COLORS = [
@@ -105,7 +152,42 @@ export function cleanStyle(value: unknown): Style {
     version: VERSION,
     color: hex(v.color, COLORS[0].value),
     pageColor: hex(v.pageColor, "#eef2f6"),
+    inkColor: hex(v.inkColor, "#17191a"),
+    exact: Object.fromEntries(
+      Object.entries(RANGES).flatMap(([key, [low, high]]) => {
+        const n = (v.exact as Record<string, unknown> | undefined)?.[key];
+        return typeof n === "number" && n >= low && n <= high ? [[key, n]] : [];
+      }),
+    ),
   } as Style;
+}
+
+/** Only the settings that are given, for one project's own look. */
+export function cleanLook(value: unknown): Partial<Style> {
+  const given = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const full = cleanStyle({ ...given, version: VERSION });
+  return Object.fromEntries(
+    Object.entries(full).filter(([key, v]) =>
+      key === "exact" ? Object.keys(v as object).length > 0 : key !== "version" && given[key] === v,
+    ),
+  );
+}
+
+/** Which exact value a ready-made size stands in for. */
+export const EXACT_OF: { [K in keyof Style]?: RangeKey } = {
+  nameSize: "name",
+  textSize: "text",
+  logoSize: "logo",
+  width: "column",
+  spacing: "space",
+  corners: "radius",
+};
+
+/** The site's style with a project's own settings on top. */
+export function withLook(style: Style, look: Partial<Style>): Style {
+  const exact = { ...style.exact };
+  for (const [key, range] of Object.entries(EXACT_OF)) if (key in look) delete exact[range];
+  return { ...style, ...look, exact: { ...exact, ...look.exact } };
 }
 
 export const DEFAULT_STYLE = cleanStyle(null);
@@ -137,8 +219,22 @@ export function styleProps(s: Style, banner: SiteImage | null) {
     ]),
   );
   const heading: Font = FONTS[s.headingFont];
+  const { name, text, leading, tracking, portrait, gap, logo, column, space, radius } = s.exact;
+  const exact = {
+    "--name": name && `min(${name}px, 13vw)`,
+    "--size": text && `${text}px`,
+    "--leading": leading,
+    "--tracking": tracking && `${tracking}em`,
+    "--portrait": portrait && `min(${portrait}px, 60vw)`,
+    "--gap": gap !== undefined && `${gap}px`,
+    "--logo": logo && `${logo}px`,
+    "--column": column && `${column}px`,
+    "--space": space,
+    "--radius": radius !== undefined && `${radius}px`,
+  };
   return {
     ...attributes,
+    "data-gap": gap === undefined ? undefined : "exact",
     style: {
       "--accent": s.color,
       "--on-accent": needsWhite(s.color) ? "#ffffff" : "#111111",
@@ -148,6 +244,8 @@ export function styleProps(s: Style, banner: SiteImage | null) {
       "--display-width": heading.width ?? "100%",
       "--display-tracking": heading.tracking ?? "-0.03em",
       ...(custom && { "--page": s.pageColor }),
+      ...(s.ink === "custom" && { "--ink": s.inkColor }),
+      ...Object.fromEntries(Object.entries(exact).filter(([, value]) => value || value === 0)),
       ...(look.header === "photo" && banner && { "--banner": `url("${banner.src}")` }),
     } as CSSProperties,
   };

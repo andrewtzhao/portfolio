@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { isAdmin, signIn, signOut } from "@/lib/auth";
 import { cleanSite, cleanUrl } from "@/lib/clean";
 import { fetchLogo } from "@/lib/logo";
-import { canSave, writeUpload, writeSite } from "@/lib/store";
+import { canSave, listVersions, readVersion, writeUpload, writeSite, type Version } from "@/lib/store";
 import type { Site } from "@/lib/types";
 
 type Failed = { ok: false; error: string };
@@ -29,7 +29,7 @@ export async function saveSite(input: Site): Promise<{ ok: true; site: Site } | 
   try {
     const site = cleanSite(input);
     await writeSite(site);
-    revalidatePath("/", "layout"); // home and every project page
+    revalidatePath("/", "layout"); // every public page
     return { ok: true, site };
   } catch (error) {
     console.error(error);
@@ -37,7 +37,29 @@ export async function saveSite(input: Site): Promise<{ ok: true; site: Site } | 
   }
 }
 
-/** Expects a "file" field holding a JPEG, PNG, WebP or PDF, up to 4 MB. */
+/** The earlier saves, newest first. */
+export async function getVersions(): Promise<{ ok: true; versions: Version[] } | Failed> {
+  if (!(await isAdmin())) return { ok: false, error: SIGNED_OUT };
+  try {
+    return { ok: true, versions: await listVersions() };
+  } catch (error) {
+    console.error(error);
+    return { ok: false, error: "Could not load the earlier versions." };
+  }
+}
+
+export async function getVersion(id: string): Promise<{ ok: true; site: Site } | Failed> {
+  if (!(await isAdmin())) return { ok: false, error: SIGNED_OUT };
+  try {
+    const site = await readVersion(String(id));
+    return site ? { ok: true, site } : { ok: false, error: "That version is gone." };
+  } catch (error) {
+    console.error(error);
+    return { ok: false, error: "Could not open that version." };
+  }
+}
+
+/** Expects a "file" field holding a JPEG, PNG, WebP, PDF or GLB, up to 4 MB. */
 export async function uploadFile(form: FormData): Promise<{ ok: true; src: string } | Failed> {
   if (!(await isAdmin())) return { ok: false, error: SIGNED_OUT };
   if (!canSave()) return { ok: false, error: NO_STORAGE };
@@ -46,7 +68,7 @@ export async function uploadFile(form: FormData): Promise<{ ok: true; src: strin
   try {
     const data = Buffer.from(await file.arrayBuffer());
     const type = fileType(data);
-    if (!type) return { ok: false, error: "Use a JPEG, PNG or WebP photo, or a PDF." };
+    if (!type) return { ok: false, error: "Use a photo, a PDF or a 3D model." };
     return { ok: true, src: await writeUpload(data, type.ext, type.mime) };
   } catch (error) {
     console.error(error);
@@ -63,7 +85,7 @@ export async function findLogo(address: string): Promise<{ ok: true; src: string
   try {
     for await (const data of fetchLogo(url)) {
       const type = fileType(data);
-      if (type && type.ext !== "pdf") return { ok: true, src: await writeUpload(data, type.ext, type.mime) };
+      if (type?.mime.startsWith("image/")) return { ok: true, src: await writeUpload(data, type.ext, type.mime) };
     }
   } catch (error) {
     console.error(error);
@@ -78,6 +100,7 @@ function fileType(data: Buffer) {
   if (data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP")
     return { ext: "webp", mime: "image/webp" };
   if (data.length > 200 && data.subarray(0, 4).toString("hex") === "00000100") return { ext: "ico", mime: "image/x-icon" };
+  if (data.toString("latin1", 0, 4) === "glTF") return { ext: "glb", mime: "model/gltf-binary" };
   if (data.toString("latin1", 0, 5) === "%PDF-") return { ext: "pdf", mime: "application/pdf" };
   return null;
 }

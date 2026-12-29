@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hasPage, withSlugs } from "@/lib/projects";
-import { readSite } from "@/lib/store";
-import { styleProps } from "@/lib/style";
+import { readPublicSite } from "@/lib/store";
+import { withLook } from "@/lib/style";
 import type { SiteImage } from "@/lib/types";
-import { Links } from "../../parts";
+import { ModelViewer } from "../../model-viewer";
+import { Links, photoClass } from "../../parts";
+import { Shell } from "../../shell";
 import styles from "../../site.module.css";
-import { Writeup } from "./writeup";
+import { Rich, Writeup } from "../../writeup";
 
 export const dynamic = "force-static";
 
@@ -15,7 +17,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 async function load({ params }: Props) {
   const { slug } = await params;
-  const site = await readSite();
+  const site = await readPublicSite();
   const projects = withSlugs(site.projects).filter(hasPage);
   const index = projects.findIndex((p) => p.slug === slug);
   if (index === -1) notFound();
@@ -24,7 +26,7 @@ async function load({ params }: Props) {
 }
 
 export async function generateStaticParams() {
-  const { projects } = await readSite();
+  const { projects } = await readPublicSite();
   return withSlugs(projects).filter(hasPage).map(({ slug }) => ({ slug }));
 }
 
@@ -37,7 +39,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 function Photo({ image, title, first }: { image: SiteImage; title: string; first?: boolean }) {
   return (
-    <figure className={image.height > image.width ? styles.tall : styles.wide}>
+    <figure className={photoClass(image)}>
       <img
         src={image.src}
         width={image.width}
@@ -52,6 +54,9 @@ function Photo({ image, title, first }: { image: SiteImage; title: string; first
 
 export default async function ProjectPage(props: Props) {
   const { site, project, next } = await load(props);
+  const style = withLook(site.style, project.look);
+  // A photo header on a project shows that project.
+  const banner = project.look.header === "photo" ? (project.images[0] ?? site.banner) : site.banner;
   const facts = [
     ["Year", project.year],
     ["Role", project.role],
@@ -59,48 +64,68 @@ export default async function ProjectPage(props: Props) {
   ].filter(([, value]) => value);
 
   return (
-    <div className={styles.frame} {...styleProps(site.style, site.banner)}>
-      <header className={styles.band}>
+    <Shell site={site} style={style} banner={banner}>
+      <header className={styles.band} data-part="header">
         <div className={`${styles.inner} ${styles.projectHero}`}>
           <nav className={styles.back}>
             <Link href="/">{site.name}</Link>
           </nav>
-          <h1 className={styles.name}>{project.title}</h1>
-          {project.summary && <p className={styles.intro}>{project.summary}</p>}
+          <h1 className={styles.name} data-part="name">{project.title}</h1>
+          {project.summary && <p className={styles.intro} data-part="intro">{project.summary}</p>}
           <Links links={project.links} />
         </div>
       </header>
 
       <main className={`${styles.inner} ${styles.main}`}>
-        {project.images.length > 0 && (
-          <div className={styles.photos}>
-            {project.images.map((image, i) => (
-              <Photo key={image.src} image={image} title={project.title} first={i === 0} />
-            ))}
-          </div>
-        )}
+        <div className={styles.projectBody}>
+          {(project.model || project.images.length > 0) && (
+            <div className={styles.media}>
+            {project.model && (
+              <ModelViewer
+                src={project.model.src}
+                unit={project.model.unit}
+                title={project.title}
+                look={style.modelLook}
+                sizes={style.modelSizes === "show"}
+                spin={style.modelSpin === "slow"}
+              />
+            )}
 
-        {facts.length > 0 && (
-          <dl className={styles.facts}>
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
+            {project.images.length > 0 && (
+              <div className={styles.photos}>
+                {project.images.map((image, i) => (
+                  <Photo key={image.src} image={image} title={project.title} first={i === 0} />
+                ))}
               </div>
-            ))}
-          </dl>
-        )}
+            )}
+            </div>
+          )}
+          {(facts.length > 0 || project.body) && (
+            <div className={styles.words}>
+            {facts.length > 0 && (
+              <dl className={styles.facts}>
+                {facts.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
 
-        {project.body && <Writeup text={project.body} />}
+            {project.body && <Writeup text={project.body} color={style.color} />}
+            </div>
+          )}
+        </div>
 
-        {next && (
+        {next && style.nextLink === "show" && (
           <nav className={styles.next}>
             <span>Next project</span>
             <Link href={`/projects/${next.slug}`}>{next.title}</Link>
           </nav>
         )}
-        {site.footer && <footer className={styles.footer}>{site.footer}</footer>}
+        {site.footer && <footer className={styles.footer}><Rich text={site.footer} /></footer>}
       </main>
-    </div>
+    </Shell>
   );
 }

@@ -42,12 +42,110 @@
   font-size: 14px;
 }
 
-.status {
-  flex: 1;
-  min-width: 0;
-  padding-inline: 8px;
+.pages {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--bg));
+}
+
+.pages button,
+.scope button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
   color: var(--muted);
-  line-height: 1.4;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pages button:hover,
+.scope button:hover {
+  color: var(--ink);
+}
+
+.pages button[aria-current],
+.scope button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 0 0 1px var(--line);
+}
+
+.crumb {
+  overflow: hidden;
+  min-width: 0;
+  margin-left: 6px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumb::before {
+  content: "/" / "";
+  margin-right: 8px;
+  opacity: 0.6;
+}
+
+.barTools {
+  display: flex;
+}
+
+/* Green when everything is live, amber while something is not. */
+.state {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  min-width: 34px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.state.error {
+  max-width: 340px;
+  color: var(--danger);
+  line-height: 1.35;
+}
+
+.state:hover,
+.state[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--ink) 8%, var(--bg));
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.dotLive {
+  background: #22a559;
+  box-shadow: 0 0 0 3px rgb(34 165 89 / 0.2);
+}
+
+.dotEdited {
+  background: #e59a0c;
+  box-shadow: 0 0 0 3px rgb(229 154 12 / 0.2);
+}
+
+.dotOld {
+  background: var(--line);
 }
 
 /* The page, with the style panel beside it */
@@ -92,6 +190,7 @@
   letter-spacing: inherit;
   text-align: inherit;
   white-space: pre-wrap;
+  text-transform: inherit;
   text-wrap: wrap; /* both copies have to break lines in the same places */
   overflow-wrap: anywhere;
 }
@@ -177,7 +276,7 @@
 }
 
 .bar .primary {
-  margin-left: 8px;
+  margin-left: 4px;
 }
 
 .primary {
@@ -259,13 +358,12 @@
 }
 
 /* Near the right edge they open to the left. */
-:is(.bar, .styleHead, .tools, .jobTools, .panel) [data-tip]::after {
+:is(.bar, .styleHead, .tools, .jobTools, .sectionTools, .choices, .slider, .changes, .resumeTool, .panel) [data-tip]::after {
   right: 0;
   left: auto;
   transform: none;
 }
 
-.bar > [data-tip]:first-child::after,
 .panelActions > [data-tip]::after,
 .tabs > [data-tip]::after {
   right: auto;
@@ -304,6 +402,9 @@
   right: 10px;
   z-index: 1;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: calc(100% - 20px);
   padding: 2px;
   border-radius: 9px;
   background: var(--bg);
@@ -316,6 +417,15 @@
   .logoEdit {
     opacity: 0;
     transition: opacity 0.15s;
+  }
+
+  .sectionTools {
+    opacity: 0.45;
+    transition: opacity 0.15s;
+  }
+
+  .sectionHead:is(:hover, :focus-within) .sectionTools {
+    opacity: 1;
   }
 
   :is(.item, .portraitEdit):is(:hover, :focus-within) :is(.tools, .jobTools, .logoEdit) {
@@ -386,6 +496,13 @@
   color: var(--ink);
 }
 
+/* Hidden from the site, still here to edit */
+.canvas [data-hidden] > :not(.sectionHead, .jobTools, .coverEdit),
+.canvas [data-hidden] .coverEdit > :not(.tools),
+.canvas [data-hidden] > .sectionHead h2 {
+  opacity: 0.35;
+}
+
 /* "Add" areas */
 
 .addTile {
@@ -418,8 +535,92 @@
   gap: 16px;
 }
 
-.sectionHead > .iconButton {
+.sectionTools {
+  display: flex;
+  flex-shrink: 0;
   margin-top: -6px;
+}
+
+.addSection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.addSection button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px dashed color-mix(in srgb, var(--ink) 30%, transparent);
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.addSection button:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.addRow {
+  justify-self: start;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.addRow:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+}
+
+.entryRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+}
+
+.canvas .skillRow {
+  grid-template-columns: minmax(0, 11em) minmax(0, 1fr) auto;
+}
+
+.projectBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.modelEdit .tools {
+  z-index: 3;
+}
+
+.unit {
+  min-width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ink);
+  font: 500 14px/1 "Inter Variable", system-ui, sans-serif;
+  cursor: pointer;
+  position: relative;
+}
+
+.unit:hover {
+  background: color-mix(in srgb, var(--ink) 9%, var(--bg));
 }
 
 .asButton {
@@ -703,6 +904,220 @@
   background: currentColor;
 }
 
+.write .spec {
+  padding-block: 7px;
+  border-top: 1px solid var(--line);
+}
+
+.write .videoLink {
+  margin-top: 14px;
+  color: var(--muted);
+}
+
+.write .codeText {
+  margin-top: 20px;
+}
+
+.codeText > .edit {
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  margin-inline: 0;
+  max-width: 100%;
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--accent) 7%, var(--page));
+  font-family: "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 13.5px;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+
+.codeText > .edit textarea {
+  padding: 14px 16px;
+}
+
+.codeText > .edit::after {
+  padding: 14px 16px;
+}
+
+.starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.livePreview {
+  margin-top: 14px;
+}
+
+/* Resume and code */
+
+.resumeDesk {
+  padding: 20px 16px 48px;
+  background: light-dark(#eeefef, #101112);
+  min-height: calc(100dvh - 56px);
+}
+
+.resumeBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 8.5in;
+  margin: 0 auto 16px;
+  color: var(--muted);
+  font-family: "Inter Variable", system-ui, sans-serif;
+  font-size: 14px;
+}
+
+.resumeSummary {
+  max-width: 6.4in;
+  margin: 7pt auto 0;
+}
+
+.resumeTool {
+  display: inline-block;
+  height: 0;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.resumeTool .iconButton {
+  width: 28px;
+  height: 28px;
+  margin-top: -14px;
+  color: #000;
+  font-variant-caps: normal;
+}
+
+.codeView {
+  display: grid;
+  gap: 16px;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 40px 24px 64px;
+  font-family: "Inter Variable", system-ui, sans-serif;
+}
+
+.codeField {
+  display: grid;
+  gap: 8px;
+}
+
+.codeField label {
+  font-weight: 560;
+}
+
+.codeField textarea {
+  min-height: 260px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 3%, var(--bg));
+  color: var(--ink);
+  font: 13.5px/1.6 "Geist Mono Variable", ui-monospace, monospace;
+  resize: vertical;
+  tab-size: 2;
+}
+
+/* What changed, and earlier versions */
+
+.panelTitle {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.changes,
+.versions ol {
+  padding: 8px;
+  list-style: none;
+}
+
+.changes li {
+  display: flex;
+  align-items: flex-start;
+  padding: 2px;
+}
+
+.changeOpen {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.changeOpen:hover,
+.versions button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 6%, var(--bg));
+}
+
+.changeWhere {
+  color: var(--muted);
+}
+
+.changeWhere strong {
+  margin-right: 4px;
+  color: var(--ink);
+  font-weight: 560;
+}
+
+.changeOpen del {
+  color: var(--danger);
+}
+
+.changeOpen ins {
+  color: light-dark(#157a40, #5fcf8f);
+  text-decoration: none;
+}
+
+.versions {
+  padding: 18px 12px 32px;
+  border-top: 1px solid var(--line);
+}
+
+.versions .hint {
+  margin-top: 8px;
+}
+
+.versions ol {
+  padding: 8px 0;
+}
+
+.versions button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.versions button:disabled {
+  cursor: default;
+}
+
+.versionNote {
+  margin-left: auto;
+  color: var(--muted);
+}
+
 /* Style panel */
 
 .stylePanel {
@@ -732,7 +1147,73 @@
 
 .tabs {
   display: flex;
-  gap: 2px;
+}
+
+.tabs .iconButton {
+  width: 32px;
+}
+
+.scope {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--bg));
+}
+
+/* The reset button sits at the end of the setting's name. */
+.choices,
+.slider {
+  position: relative;
+}
+
+.choices > .iconButton,
+.slider > .iconButton {
+  position: absolute;
+  top: -7px;
+  right: 0;
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+}
+
+.slider {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -10px;
+}
+
+.slider output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.slider input {
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.colorPick {
+  width: 100%;
+  height: 38px;
+  margin-top: 8px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.accentLetters {
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 560;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .settings {
@@ -907,13 +1388,48 @@
   }
 }
 
+@media (max-width: 1000px) {
+  .pages button span {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .bar {
+    flex-wrap: wrap;
     padding-inline: 8px;
   }
 
-  .status {
-    font-size: 13px;
+  .bar .push {
+    flex: 1;
+  }
+
+  /* Second row: the tools, then the state. */
+  .barTools {
+    order: 1;
+    flex: 1;
+  }
+
+  .state {
+    order: 2;
+  }
+
+  .crumb {
+    flex: 1;
+  }
+
+  .writeBar {
+    top: 108px;
+  }
+
+  .tabs .iconButton {
+    width: 38px;
+  }
+
+  .canvas .skillRow,
+  .entryRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
   }
 
   .pair {

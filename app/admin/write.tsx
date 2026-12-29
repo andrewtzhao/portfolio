@@ -1,30 +1,58 @@
 "use client";
 
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { Live } from "@/app/live";
 import site from "@/app/site.module.css";
-import { joinBlocks, parseBlocks, type Block, type BlockType } from "@/lib/blocks";
+import { isCode, JOINED, joinBlocks, parseBlocks, readMark, type Block, type BlockType } from "@/lib/blocks";
+import { MAX_BODY as MAX } from "@/lib/clean";
 import styles from "./admin.module.css";
+import { LIVE_STARTERS } from "./starters";
 import { cx, Edit, IconButton, useUi, type IconName } from "./ui";
 
 type Row = Block & { key: number };
 
-const MAX = 30000;
 const TYPES: [BlockType, string, IconName][] = [
   ["text", "Text", "paragraph"],
   ["heading", "Heading", "heading"],
   ["bullet", "Bullet", "bullet"],
+  ["quote", "Quote", "quote"],
+  ["spec", "Spec table", "table"],
+  ["video", "Video", "video"],
+  ["code", "Code", "code"],
+  ["live", "Interactive demo", "live"],
 ];
-const HINTS = { text: "Write something", heading: "Heading", bullet: "List item" };
+const HINTS: Record<BlockType, string> = {
+  text: "Write something",
+  heading: "Heading",
+  bullet: "List item",
+  quote: "Quote",
+  spec: "Weight: 1.2 kg",
+  video: "YouTube or Vimeo link",
+  code: "Paste code",
+  live: "Your own HTML, CSS and JavaScript",
+};
+const LOOKS: Record<BlockType, string> = {
+  text: site.writeupText,
+  heading: site.writeupHeading,
+  bullet: styles.bullet,
+  quote: site.writeupQuote,
+  spec: styles.spec,
+  video: styles.videoLink,
+  code: styles.codeText,
+  live: styles.codeText,
+};
 const OUTLINE = ["The problem", "What I did", "How it turned out", "What I learned"];
 
 /** The write-up, edited one paragraph at a time. It is stored as the same plain text as before. */
 export function EditWriteup({
   id,
   value,
+  color,
   onChange,
 }: {
   id: string;
   value: string;
+  color: string;
   onChange: (body: string) => void;
 }) {
   const { focus } = useUi();
@@ -57,25 +85,22 @@ export function EditWriteup({
   };
 
   const onText = (row: Row, text: string) => {
-    // Typing "- " or "## " at the start still works, for people used to that.
-    const mark = row.type === "text" && text.match(/^(- |## )/)?.[0];
-    const change: Partial<Row> = mark
-      ? { type: mark === "- " ? "bullet" : "heading", text: text.slice(mark.length) }
-      : { text };
+    // Typing "- ", "## " or another mark at the start still works, for people used to that.
+    const change = (row.type === "text" && (text === "```" ? { type: "code" as const, text: "" } : readMark(text))) || { text };
     update(rows.map((r) => (r.key === row.key ? { ...r, ...change } : r)));
   };
 
   const onKeyDown = (row: Row, i: number, e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.nativeEvent.isComposing) return;
+    if (e.nativeEvent.isComposing || (isCode(row.type) && row.text)) return;
     const { selectionStart: from, selectionEnd: to } = e.currentTarget;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (row.type === "bullet" && !row.text.trim()) {
+      if (row.type !== "text" && !row.text.trim()) {
         update(rows.map((r) => (r === row ? { ...r, type: "text" } : r)), row.key);
         return;
       }
       const [after] = withKeys([
-        { type: row.type === "bullet" ? "bullet" : "text", text: row.text.slice(to).trimStart() },
+        { type: JOINED.includes(row.type) ? row.type : "text", text: row.text.slice(to).trimStart() },
       ]);
       const before = { ...row, text: row.text.slice(0, from).trimEnd() };
       update([...rows.slice(0, i), before, after, ...rows.slice(i + 1)], after.key);
@@ -95,7 +120,7 @@ export function EditWriteup({
 
   const onPaste = (row: Row, i: number, e: ClipboardEvent<HTMLTextAreaElement>) => {
     const text = e.clipboardData.getData("text/plain");
-    if (!text.trim().includes("\n")) return;
+    if (isCode(row.type) || !text.trim().includes("\n")) return;
     e.preventDefault();
     const { selectionStart: from, selectionEnd: to } = e.currentTarget;
     const added = withKeys(parseBlocks(text));
@@ -144,9 +169,8 @@ export function EditWriteup({
       </div>
       {rows.map((row, i) => {
         // Always the same element, so changing the type keeps the cursor where it is.
-        const look = { heading: site.writeupHeading, text: site.writeupText, bullet: styles.bullet }[row.type];
         return (
-          <div key={row.key} className={cx(styles.block, look)}>
+          <div key={row.key} className={cx(styles.block, LOOKS[row.type])}>
             <Edit
               id={fieldId(row.key)}
               label={`${TYPES.find(([t]) => t === row.type)?.[1]} ${i + 1}`}
@@ -159,9 +183,33 @@ export function EditWriteup({
               onKeyDown={(e) => onKeyDown(row, i, e)}
               onPaste={(e) => onPaste(row, i, e)}
             />
+            {row.type === "live" && !row.text.trim() && (
+              <div className={styles.starters}>
+                {LIVE_STARTERS.map((s) => (
+                  <button key={s.name} type="button" className={styles.button} onClick={() => onText(row, s.code)}>
+                    {s.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {row.type === "live" && row.text.trim() && <Preview html={row.text} color={color} />}
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** Shows the demo a moment after the typing stops. */
+function Preview({ html, color }: { html: string; color: string }) {
+  const [shown, setShown] = useState(html);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(html), 500);
+    return () => clearTimeout(timer);
+  }, [html]);
+  return (
+    <div className={styles.livePreview}>
+      <Live html={shown} color={color} />
     </div>
   );
 }

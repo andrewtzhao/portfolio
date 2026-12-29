@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { del, list, put, type ListBlobResultBlob } from "@vercel/blob";
 import { cleanSite } from "./clean";
+import { withoutHidden } from "./projects";
 import type { Site } from "./types";
 
 // On your computer: content/site.json and public/uploads.
@@ -37,6 +38,22 @@ export async function readSite(): Promise<Site> {
   return cleanSite(JSON.parse(await readFile(LOCAL_FILE, "utf8")));
 }
 
+export type Version = { id: string; time: number };
+
+/** Earlier saves, newest first. Only the live site keeps them. */
+export async function listVersions(): Promise<Version[]> {
+  if (!hasBlob()) return [];
+  return (await versions()).map((b) => ({ id: b.pathname, time: b.uploadedAt.getTime() }));
+}
+
+export async function readVersion(id: string): Promise<Site | null> {
+  const found = hasBlob() && (await versions()).find((b) => b.pathname === id);
+  if (!found) return null;
+  const res = await fetch(found.url);
+  if (!res.ok) throw new Error(`Could not read an earlier save (${res.status})`);
+  return cleanSite(await res.json());
+}
+
 export async function writeSite(site: Site): Promise<void> {
   const json = JSON.stringify(site, null, 2) + "\n";
   if (!hasBlob()) return writeFile(LOCAL_FILE, json);
@@ -53,6 +70,9 @@ export async function writeSite(site: Site): Promise<void> {
     console.error("Saved, but could not remove old versions", error);
   }
 }
+
+/** The site without anything marked as hidden. */
+export const readPublicSite = async (): Promise<Site> => withoutHidden(await readSite());
 
 export async function writeUpload(data: Buffer, ext: string, contentType: string): Promise<string> {
   const name = `${randomUUID()}.${ext}`;
