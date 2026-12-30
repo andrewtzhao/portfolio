@@ -36,7 +36,7 @@ The editor looks like the site. Click any text, photo, link or logo to change it
 - **Bento:** in Customize > Page, switch the home page to Bento, then drag tiles around and pull a corner to resize them.
 - **Customize** has colors, fonts, sizes and layouts. Click a part of the page to see only its settings, or search for one. Open a project first to give that project its own look. You can upload your own fonts here.
 - **Preview** shows the page as visitors see it, on a computer, tablet or phone, in light or dark.
-- **The dot by Publish** is green when everything is live and amber when you have changes. Click it for your versions: see before and after on the real page, undo one change, or bring back an older version.
+- **The dot by Publish** is green when everything is live and amber when you have changes. Click it for your versions: see before and after on the real page, undo one change, bring back an older version, or delete the old ones.
 - **Resume:** `/resume` is made from the same content, in a LaTeX style. The Resume tab picks what goes on it.
 - **Code** has ready-made scrolling animations and effects with sliders, and room for your own JavaScript, CSS and HTML. **Copy for AI** copies the page and your script, so an AI can write code that fits. **Add code > Paste from an AI** takes its answer.
 - **Check site**, in the menu (three dots), finds broken links, missing files, scripts with typos and leftover sample text. Click a row to go to it.

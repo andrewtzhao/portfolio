@@ -65,6 +65,17 @@ export async function readVersions(): Promise<OldSite[]> {
   return all.filter((v) => v !== null);
 }
 
+/** Deletes these earlier saves for good. The newest one is the live site, so it always stays. */
+export async function deleteVersions(ids: string[]): Promise<void> {
+  if (!hasBlob()) {
+    const old = (await localVersions()).slice(1).filter((f) => ids.includes(f));
+    await Promise.all(old.map((f) => rm(path.join(LOCAL_HISTORY, f))));
+    return;
+  }
+  const old = (await versions()).slice(1).filter((b) => ids.includes(b.pathname));
+  if (old.length) await del(old.map((b) => b.url));
+}
+
 export async function writeSite(site: Site): Promise<void> {
   const json = JSON.stringify(site, null, 2) + "\n";
   if (!hasBlob()) {

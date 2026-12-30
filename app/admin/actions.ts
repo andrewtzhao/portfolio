@@ -7,7 +7,7 @@ import { cleanSite, cleanUrl } from "@/lib/clean";
 import { playerUrl } from "@/lib/embed";
 import { checkLink, type LinkKind, type LinkResult } from "@/lib/link-check";
 import { fetchLogo } from "@/lib/logo";
-import { canSave, readVersions, writeDraft, writeSite, writeUpload, type OldSite } from "@/lib/store";
+import { canSave, deleteVersions, readVersions, writeDraft, writeSite, writeUpload, type OldSite } from "@/lib/store";
 import type { Site } from "@/lib/types";
 
 type Failed = { ok: false; error: string };
@@ -62,6 +62,18 @@ export async function getVersions(): Promise<{ ok: true; versions: OldSite[] } |
   } catch (error) {
     console.error(error);
     return { ok: false, error: "Could not load the earlier versions." };
+  }
+}
+
+/** Deletes earlier saves for good. The live one can't be deleted. */
+export async function removeVersions(ids: string[]): Promise<{ ok: true } | Failed> {
+  if (!(await isAdmin())) return { ok: false, error: SIGNED_OUT };
+  try {
+    await deleteVersions(ids.map(String));
+    return { ok: true };
+  } catch (error) {
+    console.error(error);
+    return { ok: false, error: "Could not delete the old versions. Try again." };
   }
 }
 

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { OldSite } from "@/lib/store";
 import type { Site } from "@/lib/types";
-import { getVersions } from "./actions";
+import { getVersions, removeVersions } from "./actions";
 import styles from "./admin.module.css";
 import { findChanges, sayChanges, type Change } from "./changes";
 import { PreviewFrame, PreviewTools, type Size, type Theme } from "./preview-frame";
@@ -43,6 +43,7 @@ export function HistoryView({
 }) {
   const [versions, setVersions] = useState<OldSite[] | null>(null);
   const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [picked, setPicked] = useState("");
   const [focus, setFocus] = useState(-1); // the change being pointed at
   const [side, setSide] = useState<Side>("after");
@@ -79,6 +80,18 @@ export function HistoryView({
   const known = (site: Site, v: string) => (v === "resume" || site.projects.some((p) => p.id === v) ? v : "");
   // Something that was added or deleted has a page on only one side.
   const marks = at ? [at.mark ?? (at.view && !known(entry.after, at.view) ? "" : at.what.startsWith("New project") ? '[data-part="name"]' : "")].filter(Boolean) : [];
+
+  const old = versions?.slice(1) ?? [];
+  const removeOld = async () => {
+    if (!confirm(`Delete ${old.length} old ${old.length === 1 ? "version" : "versions"} for good? Your live site stays the same.`)) return;
+    setDeleting(true);
+    setError("");
+    const answer = await removeVersions(old.map((v) => v.id)).catch(() => ({ ok: false as const, error: "Could not reach the server." }));
+    setDeleting(false);
+    if (!answer.ok) return setError(answer.error);
+    setVersions((now) => now && now.filter((v) => !old.includes(v)));
+    open("");
+  };
 
   const open = (id: string) => {
     setPicked(id);
@@ -176,6 +189,7 @@ export function HistoryView({
                 </button>
               )
             )}
+            {old.length > 0 && <IconButton icon={deleting ? "wait" : "trash"} label="Delete old versions" disabled={deleting} onClick={() => void removeOld()} />}
           </InBar>
           <div className={styles.compareBody}>
             {entry.changes.length > 0 && (
