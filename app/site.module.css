@@ -1451,6 +1451,31 @@ a.project:focus-visible {
   clip-path: inset(50%);
 }
 
+/* Blocks side by side. They stack on a phone. */
+.columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+  margin-top: 28px;
+}
+
+.columns > div {
+  min-width: 0;
+}
+
+.columns > div > :first-child,
+.columns > div > :first-child > div > :is(.inline, .file):first-child {
+  margin-top: 0;
+}
+
+@media (max-width: 560px) {
+  .columns {
+    grid-auto-flow: row;
+  }
+}
+
 /* Several photos in one block */
 .collage,
 .collage > div,

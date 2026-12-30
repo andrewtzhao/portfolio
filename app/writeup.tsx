@@ -2,7 +2,7 @@ import katex from "katex";
 import { newTab } from "@/lib/new-tab";
 import "katex/dist/katex.min.css";
 import type { ReactNode } from "react";
-import { JOINED, parseBlocks, readGallery, readMedia, readMore, type Block, type BlockType } from "@/lib/blocks";
+import { JOINED, parseBlocks, readGallery, readMedia, readMore, toLines, type Block, type BlockType } from "@/lib/blocks";
 import { cleanUrl } from "@/lib/clean";
 import { embedShape, embedUrl } from "@/lib/embed";
 import { parseRich, plainText } from "@/lib/rich";
@@ -95,10 +95,34 @@ export function Media({ type, text, bare }: { type: BlockType; text: string; bar
 
 /** The blocks of a write-up. `skip` leaves some kinds out, such as videos on a printed page. */
 export function Blocks({ text, color, skip = [] }: { text: string; color?: string; skip?: BlockType[] }) {
+  const lines = toLines(parseBlocks(text))
+    .map((line) => line.map((column) => column.filter((b) => !skip.includes(b.type))).filter((column) => column.length))
+    .filter((line) => line.length);
+  const parts: Block[][][] = []; // everything between two side by side lines is one part
+  let plain = false;
+  for (const line of lines) {
+    if (line.length > 1) parts.push(line);
+    else if (plain) parts.at(-1)![0].push(...line[0]);
+    else parts.push([[...line[0]]]);
+    plain = line.length === 1;
+  }
+  return parts.map((columns, i) =>
+    columns.length > 1 ? (
+      <div key={i} className={styles.columns} data-part="columns">
+        {columns.map((blocks, j) => (
+          <div key={j}><Pieces blocks={blocks} color={color} /></div>
+        ))}
+      </div>
+    ) : (
+      <Pieces key={i} blocks={columns[0]} color={color} />
+    ),
+  );
+}
+
+function Pieces({ blocks, color }: { blocks: Block[]; color?: string }) {
   // Neighboring bullets share one list, and neighboring specs one table.
   const groups: Block[][] = [];
-  for (const block of parseBlocks(text)) {
-    if (skip.includes(block.type)) continue;
+  for (const block of blocks) {
     const last = groups.at(-1);
     if (last && JOINED.includes(block.type) && last[0].type === block.type) last.push(block);
     else groups.push([block]);

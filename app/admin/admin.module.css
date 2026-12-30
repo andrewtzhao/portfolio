@@ -1061,7 +1061,21 @@
 /* Write-up: one block per row, with its tools in the margin */
 
 .write {
-  --gutter: 34px;
+  --gutter: 28px;
+}
+
+/* The handle of a block on the right fits in the gap. */
+.write [data-columns] > div + div {
+  --gutter: 24px;
+}
+
+/* Slides and videos would keep the drag to themselves. */
+.write[data-moving] iframe {
+  pointer-events: none;
+}
+
+.write [data-columns] {
+  position: relative;
 }
 
 .write .block {
@@ -1072,13 +1086,32 @@
   opacity: 0.4;
 }
 
-.block[data-target]::before {
+.write [data-drop]::before {
   content: "";
   position: absolute;
-  inset: -5px 0 auto;
-  height: 2px;
-  border-radius: 2px;
+  z-index: 3;
+  border-radius: 3px;
   background: #4c8dff;
+}
+
+.write [data-drop="above"]::before {
+  inset: -8px 0 auto;
+  height: 3px;
+}
+
+.write [data-drop="below"]::before {
+  inset: auto 0 -8px;
+  height: 3px;
+}
+
+.write [data-drop="left"]::before {
+  inset: 0 auto 0 -9px;
+  width: 3px;
+}
+
+.write [data-drop="right"]::before {
+  inset: 0 -9px 0 auto;
+  width: 3px;
 }
 
 .blockTools {
@@ -2168,7 +2201,7 @@
 }
 
 /* No margin to put the block tools in, so they go above the active block. */
-@media (max-width: 960px) {
+@media (max-width: 760px) {
   .write .blockTools {
     top: auto;
     bottom: 100%;
@@ -2176,14 +2209,13 @@
     left: auto;
     width: auto;
     height: auto;
-    margin-bottom: 2px;
     border-radius: 8px;
     background: var(--bg);
     box-shadow: 0 0 0 1px var(--line);
     visibility: hidden;
   }
 
-  .write .block[data-active]:focus-within > .blockTools {
+  .write .block:is([data-active]:focus-within, :hover) > .blockTools {
     visibility: visible;
   }
 }

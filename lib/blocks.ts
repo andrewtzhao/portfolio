@@ -6,12 +6,14 @@
  *   @gallery collage url#1600x900 url#800x1200 | Caption      (or grid, or slides)
  *   @embed url Caption  @model url Caption  @button url Label  @compare url url Caption
  *   ```code```          ```math (LaTeX)```  ```live (HTML that runs on the page)```
+ * "@beside" on its own line puts the next block to the right of the one before it, and "@under" keeps it in that column.
  * A blank line starts a new paragraph. See lib/rich.ts for bold, links and the rest.
  */
 export type MediaType = "photo" | "video" | "audio" | "file" | "embed" | "model" | "button" | "compare" | "gallery";
 export type BlockType =
   | "text" | "heading" | "bullet" | "step" | "quote" | "note" | "spec" | "more" | "divider" | "math" | "code" | "live" | MediaType;
-export type Block = { type: BlockType; text: string };
+/** `place` is only there for blocks that sit side by side. See toLines. */
+export type Block = { type: BlockType; text: string; place?: "beside" | "under" };
 
 const MARKS = {
   heading: "## ", bullet: "- ", step: "1. ", quote: "> ", note: "! ", spec: "| ", more: "@more ",
@@ -38,34 +40,64 @@ export function readMark(line: string): Block | null {
 export function parseBlocks(source: string): Block[] {
   const blocks: Block[] = [];
   const lines = source.split(/\r?\n/);
+  let place: Block["place"];
+  const push = (block: Block) => {
+    blocks.push(place && blocks.length ? { ...block, place } : block);
+    place = undefined;
+  };
   let open = false; // whether the next plain line continues the last paragraph
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
+    if (line === "@beside" || line === "@under") {
+      place = line === "@beside" ? "beside" : "under";
+      open = false;
+      continue;
+    }
     const fence = line.match(/^(`{3,})(\w*)$/);
     if (fence) {
       const end = lines.findIndex((l, j) => j > i && l.trim() === fence[1]);
       const last = end < 0 ? lines.length : end;
-      blocks.push({ type: FENCES.find((t) => t === fence[2]) ?? "code", text: lines.slice(i + 1, last).join("\n") });
+      push({ type: FENCES.find((t) => t === fence[2]) ?? "code", text: lines.slice(i + 1, last).join("\n") });
       i = last;
       open = false;
       continue;
     }
     const block = readMark(line);
     const last = blocks.at(-1);
-    if (block) blocks.push(block);
+    if (block) push(block);
     else if (line && open && last) last.text += `\n${line}`;
-    else if (line) blocks.push({ type: "text", text: line });
+    else if (line) push({ type: "text", text: line });
     open = Boolean(line) && !block;
   }
   return blocks;
 }
 
+/** Lines from top to bottom, each with its columns, each with its blocks. Most lines are one block. */
+export function toLines<T extends Block>(blocks: T[]): T[][][] {
+  const lines: T[][][] = [];
+  for (const b of blocks) {
+    const line = b.place && lines.at(-1);
+    if (!line) lines.push([[b]]);
+    else if (b.place === "beside") line.push([b]);
+    else line.at(-1)!.push(b);
+  }
+  return lines;
+}
+
+/** The reverse. Empty columns go away, and a line with one column left is ordinary blocks again. */
+export const fromLines = <T extends Block>(lines: T[][][]): T[] =>
+  lines.flatMap((line) => {
+    const columns = line.filter((column) => column.length);
+    return columns.flatMap((column, c) =>
+      column.map((b, i) => ({ ...b, place: columns.length < 2 ? undefined : i ? ("under" as const) : c ? ("beside" as const) : undefined })),
+    );
+  });
+
 /** The reverse. Empty blocks are left out. */
 export function joinBlocks(blocks: Block[]): string {
-  return blocks
-    .filter((b) => b.text.trim())
+  return fromLines(toLines(blocks).map((line) => line.map((column) => column.filter((b) => b.text.trim()))))
     .map((b, i, all) => {
-      const gap = i === 0 ? "" : JOINED.includes(b.type) && all[i - 1].type === b.type ? "\n" : "\n\n";
+      const gap = i === 0 ? "" : b.place ? `\n\n@${b.place}\n` : JOINED.includes(b.type) && all[i - 1].type === b.type ? "\n" : "\n\n";
       if (isCode(b.type)) {
         // A longer fence than any inside the code, so the code cannot end it early.
         const inside = b.text.match(/`{3,}/g)?.map((f) => f.length) ?? [];

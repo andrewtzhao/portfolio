@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } 
 import { Live } from "@/app/live";
 import site from "@/app/site.module.css";
 import { Equation, Media } from "@/app/writeup";
-import { DIVIDER, isCode, JOINED, joinBlocks, MEDIA, parseBlocks, readMark, readMedia, readMore, writeMedia, writeMore, type Block, type BlockType } from "@/lib/blocks";
+import { DIVIDER, fromLines, isCode, JOINED, joinBlocks, MEDIA, parseBlocks, readMark, readMedia, readMore, toLines, writeMedia, writeMore, type Block, type BlockType } from "@/lib/blocks";
 import { cleanUrl, isUpload, MAX_BODY as MAX } from "@/lib/clean";
 import type { SiteImage } from "@/lib/types";
 import styles from "./admin.module.css";
@@ -13,10 +13,50 @@ import { EditGallery } from "./gallery-edit";
 import { Cropper, PullCorner } from "./crop";
 import { Menu, MenuButton, type MenuItem } from "./menu";
 import { cursorAtStart, cursorToEnd, fromMarkdown, htmlToRich, RichEdit, splitAtCursor } from "./rich-edit";
-import { cx, Edit, FileButton, Icon, IconButton, moveTo, useReorder, useUi, useUploads, type IconName } from "./ui";
+import { cx, Edit, FileButton, Icon, IconButton, useUi, useUploads, type IconName } from "./ui";
 import { ACCEPT, uploadAny, type FileKind } from "./upload";
 
 type Row = Block & { key: number };
+
+/** Puts other rows where one row was, in the same column. */
+const replaceRow = (rows: Row[], key: number, next: Row[]): Row[] =>
+  fromLines(toLines(rows).map((line) => line.map((column) => column.flatMap((r) => (r.key === key ? next : [r])))));
+
+type Side = "above" | "below" | "left" | "right";
+/** `line` means the whole line of blocks the row is in, not just its own column. */
+type Drop = { key: number; side: Side; line?: boolean };
+const MAX_COLUMNS = 3;
+
+/** Moves a row next to another one. */
+function placeRow(rows: Row[], key: number, { key: target, side, line: whole }: Drop): Row[] {
+  const row = rows.find((r) => r.key === key);
+  if (!row || (key === target && !whole)) return rows;
+  const at = toLines(rows).findIndex((line) => line.flat().some((r) => r.key === target));
+  const before = toLines(rows);
+  const lines = before.map((line) => line.map((column) => column.filter((r) => r !== row)).filter((column) => column.length));
+  const after = side === "below" || side === "right" ? 1 : 0;
+  const line = lines[at];
+  if (whole) lines.splice(at + after, 0, [[row]]);
+  else if (side === "above" || side === "below") {
+    if (line.length < 2) lines.splice(at + after, 0, [[row]]);
+    else {
+      const column = line.find((c) => c.some((r) => r.key === target))!;
+      column.splice(column.findIndex((r) => r.key === target) + after, 0, row);
+    }
+  } else {
+    const [first] = line[0];
+    if (line.length < 2 && JOINED.includes(first.type)) {
+      // Next to the whole list, not just one item of it.
+      const same = (l?: Row[][]) => l?.length === 1 && l[0][0].type === first.type;
+      let [from, to] = [at, at];
+      while (same(lines[from - 1])) from--;
+      while (same(lines[to + 1])) to++;
+      const list = lines.slice(from, to + 1).flat(2);
+      lines.splice(from, to - from + 1, after ? [list, [row]] : [[row], list]);
+    } else line.splice(line.findIndex((c) => c.some((r) => r.key === target)) + after, 0, [row]);
+  }
+  return fromLines(lines);
+}
 
 const KINDS: Record<BlockType, { name: string; icon: IconName; group: string; hint: string; look?: string; words?: string }> = {
   text: { name: "Text", icon: "paragraph", group: "Text", hint: "Write or type /", look: site.writeupText },
@@ -91,13 +131,14 @@ export function EditWriteup({ id, value, color, main, onChange }: {
   const setText = (row: Row, text: string) => update(latest.current.map((r) => (r.key === row.key ? { ...r, text } : r)));
 
   /** Adds after a row, or in its place when that row is still empty. */
-  const insert = (blocks: Block[], after = active) => {
+  const insert = (blocks: Block[], after = active, ownLine = false) => {
     const now = latest.current;
     const found = now.findIndex((r) => r.key === after);
     const at = found < 0 ? now.length - 1 : found;
     const added = withKeys(blocks);
     const empty = now[at]?.type === "text" && !now[at].text.trim();
-    update([...now.slice(0, empty ? at : at + 1), ...added, ...now.slice(at + 1)], added.at(-1)!.key);
+    if (empty || (found >= 0 && !ownLine)) update(replaceRow(now, now[at].key, empty ? added : [now[at], ...added]), added.at(-1)!.key);
+    else update([...now, ...added], added.at(-1)!.key);
     return added.at(-1)!.key;
   };
 
@@ -109,7 +150,56 @@ export function EditWriteup({ id, value, color, main, onChange }: {
     return () => void (writer.current = null);
   }, [main, writer]);
 
-  const { itemProps, handleProps } = useReorder((from, to) => update(moveTo(rows, (r) => String(r.key), from, to)));
+  /* Dragging a block above, below or beside another one */
+  const box = useRef<HTMLDivElement>(null);
+  const [moving, setMoving] = useState<number | null>(null);
+  const [drop, setDrop] = useState<Drop | null>(null);
+  const finish = useRef((_: Drop) => {});
+  finish.current = (to) => moving !== null && update(placeRow(latest.current, moving, to));
+  useEffect(() => {
+    if (moving === null) return;
+    let at: Drop | null = null;
+    const find = (x: number, y: number): Drop | null => {
+      const away = (r: DOMRect) => Math.hypot(Math.max(r.left - x, 0, x - r.right), 3 * Math.max(r.top - y, 0, y - r.bottom));
+      const all = [...box.current!.querySelectorAll<HTMLElement>("[data-key]")].map((el) => ({ el, key: Number(el.dataset.key), rect: el.getBoundingClientRect() }));
+      const near = all.sort((a, b) => away(a.rect) - away(b.rect))[0];
+      if (!near) return null;
+      const { key, rect } = near;
+      const line = toLines(latest.current).find((l) => l.flat().some((r) => r.key === key))!;
+      const wide = near.el.closest("[data-columns]")?.getBoundingClientRect();
+      if (wide && y < wide.top + 8) return { key, side: "above", line: true };
+      if (wide && y > wide.bottom - 8) return { key, side: "below", line: true };
+      if (key === moving) return null;
+      const part = (x - rect.left) / rect.width;
+      if (line.filter((c) => c.some((r) => r.key !== moving)).length < MAX_COLUMNS) {
+        if (part > 0.6) return { key, side: "right" };
+        if (part >= 0 && part < 0.25) return { key, side: "left" };
+      }
+      return { key, side: y < rect.top + rect.height / 2 ? "above" : "below" };
+    };
+    const over = (e: globalThis.DragEvent) => {
+      e.preventDefault();
+      at = find(e.clientX, e.clientY);
+      setDrop((was) => (was?.key === at?.key && was?.side === at?.side && was?.line === at?.line ? was : at));
+    };
+    const end = () => {
+      setMoving(null);
+      setDrop(null);
+    };
+    const dropped = (e: globalThis.DragEvent) => {
+      e.preventDefault();
+      if (at) finish.current(at);
+      end();
+    };
+    document.addEventListener("dragover", over);
+    document.addEventListener("drop", dropped);
+    document.addEventListener("dragend", end);
+    return () => {
+      document.removeEventListener("dragover", over);
+      document.removeEventListener("drop", dropped);
+      document.removeEventListener("dragend", end);
+    };
+  }, [moving]);
 
   const onRich = (row: Row, text: string) => {
     if (row.type === "text" && text === "/") {
@@ -124,12 +214,12 @@ export function EditWriteup({ id, value, color, main, onChange }: {
     const next = rows.map((r) => (r.key === row.key ? { ...r, ...mark } : r));
     if (mark.type !== "divider") return update(next, row.key);
     const [after] = withKeys([{ type: "text", text: "" }]);
-    update([...next.slice(0, rows.indexOf(row) + 1), after, ...next.slice(rows.indexOf(row) + 1)], after.key);
+    update(replaceRow(next, row.key, [{ ...row, ...mark }, after]), after.key);
   };
 
   const removeRow = (row: Row) => {
     const i = rows.indexOf(row);
-    const rest = rows.filter((r) => r !== row);
+    const rest = replaceRow(rows, row.key, []);
     const next = rest.length ? rest : withKeys([{ type: "text", text: "" }]);
     update(next, next[Math.max(0, i - 1)].key);
   };
@@ -142,14 +232,14 @@ export function EditWriteup({ id, value, color, main, onChange }: {
       if (row.type !== "text" && !row.text.trim()) return update(rows.map((r) => (r === row ? { ...r, type: "text" } : r)), row.key);
       const [left, right] = splitAtCursor(el);
       const [after] = withKeys([{ type: JOINED.includes(row.type) ? row.type : "text", text: right.trimStart() }]);
-      update([...rows.slice(0, i), { ...row, text: left.trimEnd() }, after, ...rows.slice(i + 1)], after.key);
+      update(replaceRow(rows, row.key, [{ ...row, text: left.trimEnd() }, after]), after.key);
     } else if (e.key === "Backspace" && cursorAtStart(el)) {
       e.preventDefault();
       const before = rows[i - 1] as Row | undefined;
       if (row.type !== "text") update(rows.map((r) => (r === row ? { ...r, type: "text" } : r)), row.key);
-      else if (before && isRich(before.type)) {
+      else if (before && isRich(before.type) && row.place !== "beside") {
         cursorToEnd(fieldOf(before)!); // stays where the two pieces meet
-        update(rows.flatMap((r) => (r === row ? [] : r === before ? [{ ...r, text: r.text + row.text }] : [r])));
+        update(replaceRow(rows, row.key, []).map((r) => (r.key === before.key ? { ...r, text: r.text + row.text } : r)));
       } else if (!row.text && rows.length > 1) removeRow(row);
     } else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.shiftKey && !e.metaKey && !e.altKey) {
       const range = getSelection()?.rangeCount ? getSelection()!.getRangeAt(0) : null;
@@ -165,7 +255,7 @@ export function EditWriteup({ id, value, color, main, onChange }: {
     }
   };
 
-  const onPaste = (row: Row, i: number, e: ClipboardEvent<HTMLElement>) => {
+  const onPaste = (row: Row, e: ClipboardEvent<HTMLElement>) => {
     const files = [...e.clipboardData.files];
     if (files.length) {
       e.preventDefault();
@@ -179,7 +269,7 @@ export function EditWriteup({ id, value, color, main, onChange }: {
     const [left, right] = splitAtCursor(e.currentTarget);
     const added = withKeys(blocks);
     const [after] = withKeys([{ type: row.type, text: right }]);
-    update([...rows.slice(0, i), ...[{ ...row, text: left }, ...added, after].filter((r) => r.text.trim()), ...rows.slice(i + 1)], added.at(-1)?.key);
+    update(replaceRow(rows, row.key, [{ ...row, text: left }, ...added, after].filter((r) => r.text.trim())), added.at(-1)?.key);
   };
 
   /** Files become the right kind of block by themselves. */
@@ -194,7 +284,26 @@ export function EditWriteup({ id, value, color, main, onChange }: {
     });
   };
 
-  const rowItems = (row: Row, i: number): MenuItem[] => [
+  /** One step up or down, or null at the end. A block that is alone on its line passes whole lines. */
+  const stepTo = (row: Row, by: 1 | -1): Drop | null => {
+    const lines = toLines(rows);
+    const at = lines.findIndex((l) => l.flat().includes(row));
+    const side = by < 0 ? "above" : "below";
+    const column = lines[at].find((c) => c.includes(row))!;
+    const next = column[column.indexOf(row) + by];
+    if (next) return { key: next.key, side };
+    if (lines[at].length > 1) return { key: row.key, side, line: true };
+    const line = lines[at + by];
+    return line ? { key: line[0][0].key, side, line: true } : null;
+  };
+
+  const rowItems = (row: Row): MenuItem[] => {
+    const lines = toLines(rows);
+    const at = lines.findIndex((l) => l.flat().includes(row));
+    const [up, down] = [stepTo(row, -1), stepTo(row, 1)];
+    const go = (to: Drop | null) => to && update(placeRow(rows, row.key, to));
+    const above = lines[at].length < 2 && at > 0 && lines[at - 1].length < MAX_COLUMNS ? lines[at - 1].at(-1)![0] : null;
+    return [
     ...(isRich(row.type)
       ? TURN.map((type) => ({
           name: KINDS[type].name,
@@ -206,16 +315,69 @@ export function EditWriteup({ id, value, color, main, onChange }: {
       : []),
     ...(MEDIA.includes(row.type) && row.text ? [{ name: "Replace", icon: "upload" as const, group: "This", run: () => setText(row, "") }] : []),
     { name: "Duplicate", icon: "copy", group: "This", run: () => insert([{ type: row.type, text: row.text }], row.key) },
-    { name: "Move up", icon: "up", group: "This", disabled: i === 0, run: () => update(moveTo(rows, (r) => String(r.key), String(row.key), String(rows[i - 1].key))) },
-    { name: "Move down", icon: "down", group: "This", disabled: i === rows.length - 1, run: () => update(moveTo(rows, (r) => String(r.key), String(row.key), String(rows[i + 1].key))) },
+    ...(above ? [{ name: "Put beside the one above", icon: "columns" as const, group: "This", run: () => go({ key: above.key, side: "right" }) }] : []),
+    ...(lines[at].length > 1 ? [{ name: "Full width", icon: "size" as const, group: "This", run: () => go({ key: row.key, side: "below", line: true }) }] : []),
+    { name: "Move up", icon: "up", group: "This", disabled: !up, run: () => go(up) },
+    { name: "Move down", icon: "down", group: "This", disabled: !down, run: () => go(down) },
     { name: "Delete", icon: "trash", group: "This", danger: true, run: () => removeRow(row) },
-  ];
+    ];
+  };
 
   const empty = rows.every((r) => !r.text.trim());
   let step = 0;
 
+  const drawRow = (row: Row) => {
+    const i = rows.indexOf(row);
+    const kind = KINDS[row.type];
+    step = row.type !== "step" ? 0 : row.place === "beside" ? 1 : step + 1;
+    return (
+      <div
+        key={row.key}
+        data-item
+        data-key={row.key}
+        data-active={active === row.key || undefined}
+        data-dragging={moving === row.key || undefined}
+        data-drop={drop?.key === row.key && !drop.line ? drop.side : undefined}
+        className={cx(styles.block, kind.look)}
+        data-step={step || undefined}
+        onFocus={() => setActive(row.key)}
+      >
+        <div className={styles.blockTools}>
+          <span
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", "");
+              const item = e.currentTarget.closest("[data-item]");
+              if (item) e.dataTransfer.setDragImage(item, 20, 20);
+              setMoving(row.key);
+            }}
+          >
+            <MenuButton label="Move or change" icon="grip" items={() => rowItems(row)} />
+          </span>
+        </div>
+        {isRich(row.type) ? (
+          <RichEdit
+            id={fieldId(row.key)}
+            label={`${kind.name} ${i + 1}`}
+            placeholder={row.type === "text" && !empty && active !== row.key ? "" : kind.hint}
+            max={MAX}
+            value={row.text}
+            onChange={(text) => onRich(row, text)}
+            onKeyDown={(e) => onKeyDown(row, i, e)}
+            onPaste={(e) => onPaste(row, e)}
+          />
+        ) : (
+          <Other id={fieldId(row.key)} row={row} color={color} onText={(text) => setText(row, text)} />
+        )}
+      </div>
+    );
+  };
+
   return (
     <div
+      ref={box}
+      data-moving={moving !== null || undefined}
       className={cx(site.writeup, styles.write)}
       data-area="writing"
       onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
@@ -226,42 +388,17 @@ export function EditWriteup({ id, value, color, main, onChange }: {
         addFiles([...e.dataTransfer.files], over ? Number(over.dataset.key) : undefined);
       }}
     >
-      {rows.map((row, i) => {
-        const kind = KINDS[row.type];
-        step = row.type === "step" ? step + 1 : 0;
-        return (
-          <div
-            key={row.key}
-            data-item
-            data-key={row.key}
-            data-active={active === row.key || undefined}
-            {...itemProps(String(row.key))}
-            className={cx(styles.block, kind.look)}
-            data-step={step || undefined}
-            onFocus={() => setActive(row.key)}
-          >
-            <div className={styles.blockTools}>
-              <span {...handleProps(String(row.key))}>
-                <MenuButton label="Move or change" icon="grip" items={() => rowItems(row, i)} />
-              </span>
-            </div>
-            {isRich(row.type) ? (
-              <RichEdit
-                id={fieldId(row.key)}
-                label={`${kind.name} ${i + 1}`}
-                placeholder={row.type === "text" && !empty && active !== row.key ? "" : kind.hint}
-                max={MAX}
-                value={row.text}
-                onChange={(text) => onRich(row, text)}
-                onKeyDown={(e) => onKeyDown(row, i, e)}
-                onPaste={(e) => onPaste(row, i, e)}
-              />
-            ) : (
-              <Other id={fieldId(row.key)} row={row} color={color} onText={(text) => setText(row, text)} />
-            )}
+      {toLines(rows).map((line) =>
+        line.length < 2 ? (
+          line[0].map(drawRow)
+        ) : (
+          <div key={`line-${line[0][0].key}`} className={site.columns} data-columns data-drop={drop?.line && line.flat().some((r) => r.key === drop.key) ? drop.side : undefined}>
+            {line.map((column) => (
+              <div key={column[0].key}>{column.map(drawRow)}</div>
+            ))}
           </div>
-        );
-      })}
+        ),
+      )}
       <p className={styles.error} role="alert">
         {error}
       </p>
@@ -277,7 +414,7 @@ export function EditWriteup({ id, value, color, main, onChange }: {
         onClick={() => {
           const last = rows.at(-1)!;
           if (isRich(last.type) && !last.text) focus(fieldId(last.key));
-          else insert([{ type: "text", text: "" }], last.key);
+          else insert([{ type: "text", text: "" }], last.key, true);
         }}
       />
       {slash && (
