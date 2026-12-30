@@ -8,6 +8,8 @@
   --raised: light-dark(#f7f7f8, #0f1011);
   --danger: light-dark(#b42318, #f97066);
   --column: 800px;
+  /* Text lines up with the pictures, and only stops short of them on very wide pages. */
+  --line-length: 56em;
 }
 
 /* The style setting can force one theme. Otherwise the visitor's device decides. */

@@ -11,7 +11,7 @@ import styles from "./resume.module.css";
 const plainUrl = (url: string) => url.replace(/^(mailto:|https?:\/\/(www\.)?)/, "").replace(/\/$/, "");
 
 /** These have nothing to print. */
-const SCREEN_ONLY = ["photo", "video", "audio", "file", "embed", "model", "button", "compare", "live", "code", "divider"] as const;
+const SCREEN_ONLY = ["photo", "video", "audio", "file", "embed", "model", "button", "compare", "gallery", "live", "code", "divider"] as const;
 
 type Show = (id: string, name: string) => ReactNode;
 

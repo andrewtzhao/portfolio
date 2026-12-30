@@ -31,7 +31,7 @@ Local edits are saved to `content/site.json` and `public/uploads`.
 
 The editor looks like the site. Click any text, photo, link or logo to change it, then press **Publish**. **Save draft** (Cmd+S) keeps your edits without changing the live site.
 
-- **+** adds a project, a job, a section, or, on a project page, any kind of block: text, lists, photos, video, audio, PDFs, 3D models, before and after sliders, equations, code, buttons or another website. Everything else about an item is in its **…** menu. You can also drop files onto the page, or type `/` in the writing.
+- **+** adds a project, a job, a section, or, on a project page, any kind of block: text, lists, photos, galleries, video, audio, slides and PDFs, 3D models, before and after sliders, equations, code, buttons or another website. Everything else about an item is in its **…** menu. You can also drop files onto the page, or type `/` in the writing.
 - **Text:** select it for bold, italic, underline, highlight, color, links and code. Cmd+B, Cmd+I, Cmd+U and Cmd+K work too.
 - **Bento:** in Customize > Page, switch the home page to Bento, then drag tiles around and pull a corner to resize them.
 - **Cover:** on a project, click the three dots on its cover to show it below the title, above it, or as a banner. Every project's cover gets the same size.

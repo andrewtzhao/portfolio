@@ -2,13 +2,15 @@ import katex from "katex";
 import { newTab } from "@/lib/new-tab";
 import "katex/dist/katex.min.css";
 import type { ReactNode } from "react";
-import { JOINED, parseBlocks, readMedia, readMore, type Block, type BlockType } from "@/lib/blocks";
+import { JOINED, parseBlocks, readGallery, readMedia, readMore, type Block, type BlockType } from "@/lib/blocks";
 import { cleanUrl } from "@/lib/clean";
 import { embedShape, embedUrl } from "@/lib/embed";
-import { parseRich } from "@/lib/rich";
+import { parseRich, plainText } from "@/lib/rich";
 import { Compare } from "./compare";
+import { Gallery } from "./gallery";
 import { Live } from "./live";
 import { ModelViewer } from "./model-viewer";
+import { Pdf } from "./pdf";
 import { Video } from "./video";
 import styles from "./site.module.css";
 
@@ -44,18 +46,30 @@ const fileName = (url: string) => decodeURIComponent(url.split(/[?#]/)[0].split(
 
 /** One picture, video, sound, file, frame, 3D model or button. `bare` leaves out a file's name, for the editor's own field. */
 export function Media({ type, text, bare }: { type: BlockType; text: string; bare?: boolean }) {
+  if (type === "gallery") {
+    const { look, photos, caption } = readGallery(text);
+    const shown = photos.map((p) => ({ ...p, src: cleanUrl(p.src) })).filter((p) => p.src);
+    if (!shown.length) return null;
+    return (
+      <figure className={styles.inline}>
+        <Gallery look={look} photos={shown} title={plainText(caption)} />
+        <Caption text={caption} />
+      </figure>
+    );
+  }
   const { urls, caption, width } = readMedia(type, text);
   const [url = "", other = ""] = urls.map(cleanUrl);
   if (!url || (type === "compare" && !other)) return null;
   if (type === "button")
     return <p className={styles.action} data-part="button"><a href={url} {...newTab(url)}>{caption || url.replace(/^(mailto:|https?:\/\/(www\.)?)/, "")}</a></p>;
-  if (type === "file")
-    return (
-      <div className={styles.file}>
-        {/\.pdf($|\?)/i.test(url) && <iframe src={`${url}#view=FitH`} title={caption || "PDF"} loading="lazy" />}
-        {!bare && <a href={url} target="_blank" rel="noopener">{caption || fileName(url)}</a>}
-      </div>
-    );
+  if (type === "file") {
+    const name = bare ? "" : plainText(caption) || fileName(url);
+    if (/\.pdf($|\?)/i.test(url)) return <div className={styles.file}><Pdf src={url} title={plainText(caption) || "PDF"} name={name} /></div>;
+    // Google Slides has its own way to click through.
+    if (!/^https:\/\/docs\.google\.com\/presentation\//.test(url))
+      return <div className={styles.file}>{!bare && <a href={url} target="_blank" rel="noopener">{name}</a>}</div>;
+    type = "embed";
+  }
   return (
     <figure className={styles.inline} data-sized={width ? "" : undefined} style={width ? { width: `${width}%` } : undefined}>
       {type === "photo" && <img src={url} alt={caption} loading="lazy" />}

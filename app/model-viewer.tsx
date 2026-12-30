@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { SiteModel } from "@/lib/types";
 import type { Angle, Look, ModelScene } from "./model-scene";
 import styles from "./site.module.css";
+import { useFullScreen } from "./use-full";
 import { ViewIcon } from "./view-icon";
 
 const LOOKS: Look[] = ["drawing", "solid", "xray"];
@@ -126,26 +127,12 @@ export function ModelViewer(props: {
   }, [src, spin]);
 
   // Full screen moves this same box above the page, so the model does not load twice.
+  useFullScreen(box, full);
   useEffect(() => {
-    const area = box.current;
-    if (!full || !area) return;
-    const page = document.documentElement;
-    const before = page.style.overflow;
-    area.popover = "manual";
-    area.showPopover();
-    area.focus({ preventScroll: true });
-    page.style.overflow = "hidden";
+    if (!full) return;
     scene.current?.setFull(true);
     draw.current();
-    const outside = (e: FocusEvent) => {
-      if (!area.contains(e.target as Node)) area.focus({ preventScroll: true });
-    };
-    document.addEventListener("focusin", outside);
     return () => {
-      document.removeEventListener("focusin", outside);
-      page.style.overflow = before;
-      if (area.isConnected) area.hidePopover();
-      area.popover = null;
       scene.current?.setFull(false);
       scene.current?.lookFrom("3D", true);
       setApart(0);

@@ -9,6 +9,7 @@ import { cleanUrl, isUpload, MAX_BODY as MAX } from "@/lib/clean";
 import type { SiteImage } from "@/lib/types";
 import styles from "./admin.module.css";
 import { CodeBox } from "./code-box";
+import { EditGallery } from "./gallery-edit";
 import { Cropper, PullCorner } from "./crop";
 import { Menu, MenuButton, type MenuItem } from "./menu";
 import { cursorAtStart, cursorToEnd, fromMarkdown, htmlToRich, RichEdit, splitAtCursor } from "./rich-edit";
@@ -31,7 +32,8 @@ const KINDS: Record<BlockType, { name: string; icon: IconName; group: string; hi
   video: { name: "Video", icon: "video", group: "Media", hint: "", words: "youtube vimeo mp4 movie" },
   audio: { name: "Audio", icon: "audio", group: "Media", hint: "", words: "sound music mp3" },
   model: { name: "3D model", icon: "cube", group: "Media", hint: "", words: "stl glb cad" },
-  file: { name: "PDF or file", icon: "file", group: "Media", hint: "", words: "document download zip paper" },
+  gallery: { name: "Photo gallery", icon: "gallery", group: "Media", hint: "", words: "collage grid slideshow photos pictures images" },
+  file: { name: "Slides or PDF", icon: "file", group: "Media", hint: "", words: "presentation powerpoint keynote deck google document file download zip paper" },
   compare: { name: "Before and after", icon: "compare", group: "Media", hint: "", words: "slider comparison" },
   embed: { name: "Another website", icon: "embed", group: "Media", hint: "", words: "embed iframe figma codepen slides spotify sketchfab google" },
   button: { name: "Button", icon: "button", group: "Media", hint: "", words: "link" },
@@ -322,6 +324,7 @@ function Other({ id, row, color, onText }: { id: string; row: Row; color: string
         {type === "math" && text.trim() && <Equation tex={text} block />}
       </div>
     );
+  if (type === "gallery") return <EditGallery id={id} text={text} onText={onText} />;
   return <MediaRow id={id} row={row} onText={onText} />;
 }
 
@@ -332,7 +335,7 @@ const LINK_HINTS: Partial<Record<BlockType, string>> = {
   photo: "Or paste a link",
   video: "Or a YouTube or Vimeo link",
   audio: "Or paste a link",
-  file: "Or paste a link",
+  file: "Or a PDF or Google Slides link",
   embed: "Paste a link",
   button: "Paste a link",
 };

@@ -30,7 +30,7 @@ export const ACCEPT: Record<FileKind, string> = {
   video: "video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov",
   audio: "audio/*",
   model: ".stl,.glb",
-  file: ".pdf,.zip,application/pdf,application/zip",
+  file: ".pdf,.zip,.pptx,.ppt,.key,application/pdf,application/zip",
 };
 
 /** Sends a file as it is. */
@@ -156,6 +156,7 @@ export async function uploadModel(file: File): Promise<{ ok: true; src: string; 
 /** Any file, for a write-up. */
 export async function uploadAny(file: File, onProgress?: Progress): Promise<{ ok: true; kind: FileKind; src: string; name: string } | Failed> {
   const kind = fileKind(file);
+  if (/^(pptx?|key|odp|docx?)$/.test(ending(file))) return { ok: false, error: "Save it as a PDF first, then upload that." };
   const name = file.name.replace(/\.\w+$/, "").replace(/[_\s]+/g, " ");
   const sent = kind === "photo" ? await uploadPhoto(file) : kind === "model" ? await uploadModel(file) : await sendFile(file, ending(file), onProgress);
   return sent.ok ? { ok: true, kind, src: sent.src, name } : sent;

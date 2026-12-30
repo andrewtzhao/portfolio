@@ -1,4 +1,4 @@
-import { isCode, MEDIA, parseBlocks, readMedia, readMore, type Block } from "@/lib/blocks";
+import { isCode, MEDIA, parseBlocks, readGallery, readMedia, readMore, type Block } from "@/lib/blocks";
 import { homeTiles, sectionOrder } from "@/lib/projects";
 import { RANGES, type RangeKey, type Style } from "@/lib/style";
 import type { Experience, Project, Section, SectionItem, Site, SiteImage, SiteLink } from "@/lib/types";
@@ -56,10 +56,15 @@ function differ(before: string[], after: string[]): [string, string] {
 }
 
 const MEDIA_NAMES: Partial<Record<Block["type"], string>> = {
-  photo: "Photo", video: "Video", audio: "Audio", file: "File", embed: "Website", model: "3D model", button: "Button", compare: "Before and after", code: "Code", math: "Equation", live: "Custom HTML", divider: "Line",
+  photo: "Photo", video: "Video", audio: "Audio", file: "File", embed: "Website", model: "3D model", button: "Button", compare: "Before and after", gallery: "Photo gallery", code: "Code", math: "Equation", live: "Custom HTML", divider: "Line",
 };
+const GALLERY_NAMES = { collage: "Collage", grid: "Grid", slides: "Slideshow" };
 const sayBlock = ({ type, text }: Block) => {
   if (type === "more") return plainText(readMore(text).title);
+  if (type === "gallery") {
+    const { look, photos, caption } = readGallery(text);
+    return [`${GALLERY_NAMES[look]} of ${photos.length} photo${photos.length === 1 ? "" : "s"}`, plainText(caption)].filter(Boolean).join(": ");
+  }
   if (MEDIA.includes(type)) return [MEDIA_NAMES[type], plainText(readMedia(type, text).caption)].filter(Boolean).join(": ");
   if (isCode(type)) return `${MEDIA_NAMES[type]}: ${text.trim().replace(/\s+/g, " ")}`;
   return MEDIA_NAMES[type] ?? plainText(text);

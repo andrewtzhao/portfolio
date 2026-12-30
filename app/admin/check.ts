@@ -89,7 +89,7 @@ export function checkSite(site: Site, results: Record<string, LinkResult>, origi
       }
       if (!MEDIA.includes(type)) return rich(inside, at);
       const { urls, caption } = readMedia(type, inside);
-      const name = { photo: "Photo", video: "Video", audio: "Audio", file: "File", embed: "Website", model: "3D model", button: "Button", compare: "Before and after" }[type as string] ?? "Link";
+      const name = { photo: "Photo", video: "Video", audio: "Audio", file: "File", embed: "Website", model: "3D model", button: "Button", compare: "Before and after", gallery: "Photo gallery" }[type as string] ?? "Link";
       for (const url of urls) address(url, { ...at, what: plainText(caption).slice(0, 60) || name }, type === "embed" ? "embed" : type === "video" && !isVideoFile(url) ? "video" : type === "button" ? "link" : "file");
     });
 

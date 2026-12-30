@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import styles from "./site.module.css";
 import { ViewIcon } from "./view-icon";
 
-const PHOTOS = "[data-part=project-cover] img, [data-part=photos] img, [data-part=writing] figure > img";
+const PHOTOS = "[data-part=project-cover] img, [data-part=photos] img, [data-part=writing] figure > img, [data-part=gallery] img";
 type Photo = { src: string; caption: string };
 
 /** Opens a project's photos full screen when you click one. */

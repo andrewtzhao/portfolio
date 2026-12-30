@@ -3,6 +3,7 @@ import { newTab } from "@/lib/new-tab";
 import { hasPage, homeTiles, projectGroups, sectionOrder, withSlugs } from "@/lib/projects";
 import type { Project, Section, Site } from "@/lib/types";
 import { Cover, Links, Logo, Photos, StatusIcon, tileSpan, Tools } from "./parts";
+import { PhotoViewer } from "./photo-viewer";
 import { Shell } from "./shell";
 import styles from "./site.module.css";
 import { Blocks, Rich, Writeup } from "./writeup";
@@ -33,6 +34,7 @@ export function HomePage({ site, run }: { site: Site; run?: boolean }) {
           const section = site.sections.find((s) => s.id === id);
           return section && <Extra key={id} section={section} style={site.style} />;
         })}
+        <PhotoViewer />
         {site.footer && <footer className={styles.footer}><Rich text={site.footer} /></footer>}
       </main>
     </Shell>
