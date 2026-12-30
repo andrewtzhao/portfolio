@@ -88,8 +88,12 @@ export function PreviewPage() {
         if (!link) return;
         const url = new URL(link.href, location.href);
         if (url.origin !== location.origin) {
-          e.preventDefault();
-          return void window.open(link.href, "_blank", "noopener");
+          // The browser opens it. Some popup blockers take window.open away.
+          if (url.protocol.startsWith("http")) {
+            link.target = "_blank";
+            link.rel = "noopener";
+          }
+          return;
         }
         if (url.pathname === location.pathname && url.hash) return; // a heading on this page
         e.preventDefault();

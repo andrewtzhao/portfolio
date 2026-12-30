@@ -382,7 +382,7 @@ export function Editor({ initial, initialDraft, direct }: { initial: Site; initi
   const visit = async (path: string) => {
     if (loose && !(await keep())) return;
     await new Promise((done) => setTimeout(done, 60)); // lets the warning about unsaved edits go away
-    if (!window.open(path, "_blank")) location.assign(path);
+    if (!window.open?.(path, "_blank")) location.assign(path);
   };
 
   const discard = () => {
