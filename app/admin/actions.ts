@@ -32,6 +32,7 @@ export async function saveSite(input: Site): Promise<{ ok: true; site: Site } | 
     const site = cleanSite(input);
     await writeSite(site);
     revalidatePath("/", "layout"); // every public page
+    revalidatePath("/site.json");
     // An older draft is ignored anyway, so this may fail.
     await writeDraft(null).catch((error) => console.error("Published, but could not remove the draft", error));
     return { ok: true, site };

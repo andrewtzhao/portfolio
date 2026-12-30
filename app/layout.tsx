@@ -13,7 +13,11 @@ import "@fontsource-variable/newsreader/opsz.css";
 import "@fontsource-variable/schibsted-grotesk/index.css";
 import "@fontsource-variable/space-grotesk/index.css";
 import "./globals.css";
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
+
+// Vercel fills this in by itself. Other hosts say where the site lives.
+export const metadata: Metadata = process.env.SITE_URL ? { metadataBase: new URL(process.env.SITE_URL) } : {};
 
 // A browser only downloads the fonts a page uses, so the unused ones cost nothing.
 export default function RootLayout({ children }: { children: ReactNode }) {
