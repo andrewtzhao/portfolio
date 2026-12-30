@@ -197,6 +197,8 @@
 /* Header */
 
 .band {
+  /* The space under the last line. */
+  --end: calc(var(--space) * clamp(48px, 8vh, 80px));
   background-color: var(--accent);
   color: var(--on-accent);
   --soft: color-mix(in srgb, currentColor 88%, transparent);
@@ -217,7 +219,6 @@
 .frame[data-header="gradient"] .band {
   --accent: var(--gradient-from);
   --on-accent: var(--on-gradient);
-  --below: calc(var(--space) * clamp(48px, 8vh, 80px));
   position: relative;
   border: 0;
   background: none;
@@ -225,7 +226,13 @@
 
 /* Keeps the colors behind the text, and in front of the page's own background. */
 .frame[data-header="gradient"] {
+  --below: calc(var(--space) * clamp(12px, 2.5vh, 24px));
   isolation: isolate;
+}
+
+/* There is no edge to stay away from, so the page can start sooner. */
+.frame[data-header="gradient"] .main {
+  padding-top: var(--below);
 }
 
 /* The colors melt into the page. They start to fade under the links and are gone before the next part. */
@@ -235,7 +242,7 @@
   inset: 0 0 calc(-1 * var(--below));
   z-index: -1;
   background: var(--gradient);
-  --from: calc(100% - var(--below) - min(1, var(--space)) * clamp(48px, 8vh, 80px));
+  --from: calc(100% - var(--below) - var(--end));
   --long: calc(100% - var(--from));
   mask-image: linear-gradient(
     #000 var(--from),
@@ -300,7 +307,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 32px 56px;
-  padding-block: var(--hero, clamp(64px, 14vh, 136px)) calc(var(--space) * clamp(48px, 8vh, 80px));
+  padding-block: var(--hero, clamp(64px, 14vh, 136px)) var(--end);
 }
 
 .heroText {
@@ -308,8 +315,12 @@
   min-width: 0;
 }
 
+.band:has(.projectHero) {
+  --end: calc(var(--space) * clamp(28px, 5vh, 44px));
+}
+
 .projectHero {
-  padding-block: clamp(32px, 7vh, 64px) clamp(48px, 8vh, 80px);
+  padding-block: clamp(28px, 5vh, 44px) var(--end);
 }
 
 .name {
@@ -1019,7 +1030,7 @@ a.project:focus-visible {
 }
 
 .back {
-  margin-bottom: clamp(40px, 8vh, 72px);
+  margin-bottom: clamp(24px, 4vh, 36px);
   color: var(--soft);
   font-size: 14px;
 }
