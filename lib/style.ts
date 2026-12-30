@@ -132,6 +132,8 @@ export type RangeKey = keyof typeof RANGES;
 /** Raise this to put every saved site back on the defaults. */
 const VERSION = 2;
 
+export type Mode = "light" | "dark";
+
 type Choices = typeof CHOICES;
 export type Style = { [K in keyof Choices]: Choices[K][number] } & {
   version: number;
@@ -146,6 +148,8 @@ export type Style = { [K in keyof Choices]: Choices[K][number] } & {
   /** "#rrggbb", the two ends of a gradient header. */
   gradientFrom: string;
   gradientTo: string;
+  /** The mode those two were picked in. The other mode gets a matching pair. */
+  gradientIn: Mode;
   exact: Partial<Record<RangeKey, number>>;
 };
 
@@ -175,6 +179,8 @@ export function cleanStyle(value: unknown): Style {
     key,
     (options as readonly unknown[]).includes(v[key]) ? v[key] : options[0],
   ]);
+  const gradientFrom = hex(v.gradientFrom, "#17386f");
+  const gradientTo = hex(v.gradientTo, "#3d72c2");
   return {
     ...Object.fromEntries(picked),
     version: VERSION,
@@ -183,8 +189,9 @@ export function cleanStyle(value: unknown): Style {
     color: hex(v.color, COLORS[0].value),
     pageColor: hex(v.pageColor, "#eef2f6"),
     inkColor: hex(v.inkColor, "#1b1c1f"),
-    gradientFrom: hex(v.gradientFrom, "#17386f"),
-    gradientTo: hex(v.gradientTo, "#3d72c2"),
+    gradientFrom,
+    gradientTo,
+    gradientIn: v.gradientIn === "light" || v.gradientIn === "dark" ? v.gradientIn : needsWhite(gradientFrom, gradientTo) ? "dark" : "light",
     exact: Object.fromEntries(
       Object.entries(RANGES).flatMap(([key, [low, high]]) => {
         const n = (v.exact as Record<string, unknown> | undefined)?.[key];
@@ -233,10 +240,45 @@ function brightness(color: string): number {
 }
 
 /** Whether white text is easier to read on these colors than black text. With two, the harder one counts. */
-const needsWhite = (...colors: string[]) => {
+function needsWhite(...colors: string[]): boolean {
   const light = colors.map((c) => brightness(c) + 0.05);
   return 1.05 / Math.max(...light) >= Math.min(...light) / 0.055;
-};
+}
+
+/** A pale version of a dark color, or the other way around, in the same hue (OKLab). */
+function flip(color: string, to: Mode): string {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(color.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const was = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  // The near-black of a dark page turns into white, and everything between keeps its order.
+  const L = to === "light" ? 1 - 0.47 * Math.max(0, was - 0.14) : Math.min(0.55, (1 - was) / 0.47 + 0.14);
+  const [x, y, z] = [L + 0.3963377774 * A + 0.2158037573 * B, L - 0.1055613458 * A - 0.0638541728 * B, L - 0.0894841775 * A - 1.291485548 * B].map((n) => n ** 3);
+  const rgb = [4.0767416621 * x - 3.3077115913 * y + 0.2309699292 * z, -1.2684380046 * x + 2.6097574011 * y - 0.3413193965 * z, -0.0041960863 * x - 0.7034186147 * y + 1.707614701 * z];
+  return `#${rgb
+    .map((n) => {
+      const c = Math.max(0, Math.min(1, n));
+      return Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)).toString(16).padStart(2, "0");
+    })
+    .join("")}`;
+}
+
+/** The two ends of the gradient in one mode: your own, or their match when those would not suit that mode. */
+export function gradientColors(s: Style, mode: Mode): [string, string] {
+  const own: [string, string] = [s.gradientFrom, s.gradientTo];
+  const suits = mode === s.gradientIn || needsWhite(...own) === (mode === "dark");
+  return suits ? own : [flip(own[0], mode), flip(own[1], mode)];
+}
+
+/** The mode a page is always in, or null when it follows the visitor's device. */
+export const fixedMode = (s: Style): Mode | null =>
+  s.page === "custom" ? (needsWhite(s.pageColor) ? "dark" : "light") : s.theme === "auto" ? null : s.theme;
 
 const WAYS = { down: "linear-gradient(to bottom", across: "linear-gradient(to right", diagonal: "linear-gradient(135deg", glow: "radial-gradient(120% 140% at 50% 0%" };
 
@@ -251,7 +293,7 @@ export function styleProps(s: Style, banner: SiteImage | null) {
     ...s,
     header: s.header === "photo" && !banner ? "solid" : s.header,
     // A page color you picked decides for itself whether the text is light or dark.
-    theme: custom ? (needsWhite(s.pageColor) ? "dark" : "light") : s.theme,
+    theme: fixedMode(s) ?? "auto",
   };
   const attributes = Object.fromEntries(
     (Object.keys(CHOICES) as (keyof Choices)[]).map((key) => [
@@ -260,6 +302,9 @@ export function styleProps(s: Style, banner: SiteImage | null) {
     ]),
   );
   const heading = fontOf(s.headingFont);
+  const [light, dark] = [gradientColors(s, "light"), gradientColors(s, "dark")];
+  const both = (a: string, b: string) => (a === b ? a : `light-dark(${a}, ${b})`);
+  const on = (pair: string[]) => (needsWhite(...pair) ? "#ffffff" : "#111111");
   const { name, text, title = text && titleSize(s), leading, tracking, portrait, gap, logo, column, space, radius } = s.exact;
   const exact = {
     "--name": name && `min(${name}px, 13vw)`,
@@ -291,9 +336,9 @@ export function styleProps(s: Style, banner: SiteImage | null) {
       ...(s.ink === "custom" && { "--ink": s.inkColor }),
       ...Object.fromEntries(Object.entries(exact).filter(([, value]) => value || value === 0)),
       ...(look.header === "gradient" && {
-        "--gradient": `${WAYS[s.gradientWay]}, ${s.gradientFrom}, ${s.gradientTo})`,
-        "--gradient-from": s.gradientFrom,
-        "--on-gradient": needsWhite(s.gradientFrom, s.gradientTo) ? "#ffffff" : "#111111",
+        "--gradient": `${WAYS[s.gradientWay]}, ${both(light[0], dark[0])}, ${both(light[1], dark[1])})`,
+        "--gradient-from": both(light[0], dark[0]),
+        "--on-gradient": both(on(light), on(dark)),
       }),
       ...(look.header === "photo" && banner && { "--banner": `url("${banner.src}")` }),
     } as CSSProperties,

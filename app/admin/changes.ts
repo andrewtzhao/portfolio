@@ -65,6 +65,8 @@ const sayBlock = ({ type, text }: Block) => {
   return MEDIA_NAMES[type] ?? plainText(text);
 };
 
+const GRADIENT: (keyof Style)[] = ["gradientFrom", "gradientTo", "gradientIn"];
+
 const FIELDS: Record<string, string> = {
   name: "Name", intro: "Intro", footer: "Footer", projectsTitle: "Projects title", experienceTitle: "Experience title",
   progressTitle: "In progress title", doneTitle: "Completed title", title: "Title", year: "Year", summary: "Summary", role: "Role", tools: "Tools", body: "Writing", company: "Company",
@@ -229,7 +231,7 @@ export function findChanges(saved: Site, now: Site): Change[] {
     put: (s: Site, change: (own: Partial<Style>) => Partial<Style>) => Site,
   ) {
     for (const key of new Set([...Object.keys(was), ...Object.keys(is)]) as Set<keyof Style>) {
-      if (key === "exact" || key === "version" || was[key] === is[key]) continue;
+      if (key === "exact" || key === "version" || key === "gradientIn" || was[key] === is[key]) continue;
       const say = (own: Partial<Style>) => (key in own ? styleValue(key, own[key], [...saved.fonts, ...now.fonts]) : "Same as the site");
       add({
         ...base,
@@ -238,8 +240,11 @@ export function findChanges(saved: Site, now: Site): Change[] {
         after: say(is),
         undo: (s) => put(s, (own) => {
           const next = { ...own };
-          if (key in was) Object.assign(next, { [key]: was[key] });
-          else delete next[key];
+          // The colors of a gradient only make sense together.
+          for (const k of GRADIENT.includes(key) ? GRADIENT : [key]) {
+            if (k in was) Object.assign(next, { [k]: was[k] });
+            else delete next[k];
+          }
           return next;
         }),
       });

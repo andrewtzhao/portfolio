@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactNode } from "react";
-import { COLORS, DEFAULT_STYLE, FONT_IDS, FONTS, fontStyle, type FontId, type FontPick, RANGES, type RangeKey, type Style, titleSize } from "@/lib/style";
+import { useState, type CSSProperties, type ReactNode, useSyncExternalStore } from "react";
+import { COLORS, DEFAULT_STYLE, fixedMode, FONT_IDS, FONTS, fontStyle, gradientColors, type FontId, type FontPick, RANGES, type RangeKey, type Style, titleSize } from "@/lib/style";
 import type { OwnFont, SiteImage } from "@/lib/types";
 import styles from "./admin.module.css";
 import { uploadFile } from "./actions";
@@ -10,7 +10,7 @@ import { MenuButton } from "./menu";
 import { cx, FileButton, Icon, IconButton, useUploads, type IconName } from "./ui";
 import { uploadPhoto } from "./upload";
 
-type Settings = Omit<Style, "color" | "pageColor" | "inkColor" | "gradientFrom" | "gradientTo" | "exact" | "version" | "headingFont" | "bodyFont">;
+type Settings = Omit<Style, "color" | "pageColor" | "inkColor" | "gradientFrom" | "gradientTo" | "gradientIn" | "exact" | "version" | "headingFont" | "bodyFont">;
 
 /* Small drawings of what each choice does. */
 
@@ -563,6 +563,13 @@ function readFontName(file: string) {
  * `value` is what the page looks like now. `own` holds the settings made here: all of them
  * for the site, or only what one project does differently.
  */
+const DARK = () => matchMedia("(prefers-color-scheme: dark)");
+function onDevice(changed: () => void) {
+  const query = DARK();
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+}
+
 export function StylePanel({
   value,
   own,
@@ -602,6 +609,7 @@ export function StylePanel({
   const [more, setMore] = useState("");
   const [query, setQuery] = useState(start);
   const { busy, error, run } = useUploads();
+  const darkDevice = useSyncExternalStore(onDevice, () => DARK().matches, () => false);
   const one = scope === "project";
   const custom = !COLORS.some((c) => c.value === value.color);
   const resetName = one ? "Same as the site" : "Back to the default";
@@ -629,8 +637,16 @@ export function StylePanel({
   const resetButton = (on: boolean, name: string, onClick: () => void) =>
     on && <IconButton icon="undo" label={`${name}: ${resetName.toLowerCase()}`} data-tip={resetName} onClick={onClick} />;
 
-  const colorPick = (key: "pageColor" | "inkColor" | "gradientFrom" | "gradientTo", name: string) => (
+  const colorPick = (key: "pageColor" | "inkColor", name: string) => (
     <input className={styles.colorPick} type="color" aria-label={name} value={value[key]} onChange={(e) => set({ [key]: e.target.value })} />
+  );
+
+  // Both are saved as they look right now, so what you pick is what you see.
+  const mode = fixedMode(value) ?? (darkDevice ? "dark" : "light");
+  const ends = gradientColors(value, mode);
+  const setEnds = (gradientFrom: string, gradientTo: string) => set({ gradientFrom, gradientTo, gradientIn: mode });
+  const endPick = (i: 0 | 1, name: string) => (
+    <input className={styles.colorPick} type="color" aria-label={name} value={ends[i]} onChange={(e) => (i ? setEnds(ends[0], e.target.value) : setEnds(e.target.value, ends[1]))} />
   );
 
   const row = (item: Row): ReactNode => {
@@ -674,9 +690,9 @@ export function StylePanel({
         {item === "ink" && value.ink === "custom" && colorPick("inkColor", "Text color")}
         {item === "header" && value.header === "gradient" && (
           <div className={styles.twoColors}>
-            {colorPick("gradientFrom", "Gradient start")}
-            {colorPick("gradientTo", "Gradient end")}
-            <IconButton icon="swap" label="Swap colors" onClick={() => set({ gradientFrom: value.gradientTo, gradientTo: value.gradientFrom })} />
+            {endPick(0, "Gradient start")}
+            {endPick(1, "Gradient end")}
+            <IconButton icon="swap" label="Swap colors" onClick={() => setEnds(ends[1], ends[0])} />
           </div>
         )}
         {item === "header" && value.header === "photo" && !one && (
