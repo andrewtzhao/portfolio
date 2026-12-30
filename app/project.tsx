@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { newTab } from "@/lib/new-tab";
-import { hasPage, projectGroups, withSlugs } from "@/lib/projects";
+import { hasPage, projectGroups, splitCover, withSlugs } from "@/lib/projects";
 import { withLook } from "@/lib/style";
 import type { Project, Site } from "@/lib/types";
 import { ModelViewer } from "./model-viewer";
-import { Links, Photos, StatusIcon } from "./parts";
+import { Links, Photos, ProjectCover, StatusIcon } from "./parts";
 import { PhotoViewer } from "./photo-viewer";
 import { Shell } from "./shell";
 import styles from "./site.module.css";
@@ -20,6 +20,8 @@ export function ProjectPage({ site, project, run }: { site: Site; project: Proje
   const style = withLook(site.style, project.look);
   // A photo header on a project shows that project.
   const banner = project.look.header === "photo" ? (project.images[0] ?? site.banner) : site.banner;
+  const { cover, rest } = splitCover(project, style);
+  const top = cover && <ProjectCover image={cover} title={project.title} />;
   const facts = [
     ["Status", project.inProgress && site.style.status !== "hide" ? "In progress" : ""],
     ["Year", project.year],
@@ -29,11 +31,13 @@ export function ProjectPage({ site, project, run }: { site: Site; project: Proje
 
   return (
     <Shell site={site} style={style} banner={banner} page="projects" run={run}>
+      {style.projectCover === "banner" && top}
       <header className={styles.band} data-part="header">
         <div className={`${styles.inner} ${styles.projectHero}`}>
           <nav className={styles.back}>
             <Link href="/" {...newTab("/")}>{site.name}</Link>
           </nav>
+          {style.projectCover === "above" && top}
           <h1 className={styles.name} data-part="name">{project.title}</h1>
           {project.summary && <p className={styles.intro} data-part="intro"><Rich text={project.summary} /></p>}
           <Links links={project.links} />
@@ -42,7 +46,7 @@ export function ProjectPage({ site, project, run }: { site: Site; project: Proje
 
       <main className={`${styles.inner} ${styles.main}`}>
         <div className={styles.projectBody}>
-          {(project.model || project.images.length > 0) && (
+          {(project.model || rest.length > 0) && (
             <div className={styles.media}>
             {project.model && (
               <ModelViewer
@@ -55,7 +59,7 @@ export function ProjectPage({ site, project, run }: { site: Site; project: Proje
               />
             )}
 
-            {project.images.length > 0 && <Photos images={project.images} title={project.title} loop={style.videoPlay === "loop"} />}
+            {rest.length > 0 && <Photos images={rest} title={project.title} loop={style.videoPlay === "loop"} />}
             </div>
           )}
           {(facts.length > 0 || project.body) && (

@@ -261,6 +261,14 @@ const OPTIONS: Options = {
     name: "Summaries",
     choices: { show: ["Shown", <Icon key="i" name="shown" />], hide: ["Hidden", <Icon key="i" name="hidden" />] },
   },
+  projectCover: {
+    name: "Cover",
+    choices: {
+      below: ["Below the title", draw([box(7, 3, 18, 3), box(7, 8, 12, 2, 0.4), box(7, 13, 26, 14)])],
+      above: ["Above the title", draw([box(7, 3, 26, 14), box(7, 20, 18, 3), box(7, 25, 12, 2, 0.4)])],
+      banner: ["Banner", draw([box(0, 0, 40, 15, 1, 0), box(7, 19, 18, 3), box(7, 24, 12, 2, 0.4)])],
+    },
+  },
   projectLayout: {
     name: "Layout",
     choices: {
@@ -478,7 +486,7 @@ const GROUPS: Group[] = [
     icon: "cube",
     name: "Project pages",
     on: "both",
-    main: ["projectLayout", "gallery", "facts"],
+    main: ["projectCover", "projectLayout", "gallery", "facts"],
     more: ["videoPlay", "photoEdge", "photoColor", "modelLook", "modelSizes", "modelSpin", "modelBack", "nextLink"],
   },
 ];
@@ -491,7 +499,7 @@ const AREAS: Record<string, Set> = {
   projects: GROUPS[4],
   experience: GROUPS[5],
   section: { name: "Section", main: ["headings", "sectionLayout", "sectionLines", { exact: "space" }] },
-  gallery: { name: "Photos and videos", main: ["gallery", "videoPlay", { exact: "radius" }], more: ["photoEdge", "photoColor"] },
+  gallery: { name: "Photos and videos", main: ["projectCover", "gallery", "videoPlay", { exact: "radius" }], more: ["photoEdge", "photoColor"] },
   model: { name: "3D model", main: ["modelLook", "modelBack", "modelSizes", "modelSpin"] },
   facts: { name: "Details", main: ["facts"] },
   writing: { name: "Writing", main: ["bodyFont", { exact: "text" }, { exact: "leading" }, "projectLayout"], more: ["headingFont", "headings", { exact: "tracking" }] },

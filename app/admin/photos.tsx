@@ -6,7 +6,7 @@ import { Video } from "@/app/video";
 import site from "@/app/site.module.css";
 import type { SiteImage } from "@/lib/types";
 import styles from "./admin.module.css";
-import { MenuButton } from "./menu";
+import { MenuButton, type MenuItem } from "./menu";
 import { RichEdit } from "./rich-edit";
 import { cx, FileButton, Icon, IconButton, moveTo, useFileDrop, useReorder, useUploads } from "./ui";
 import { ACCEPT, linkVideo, uploadMedia } from "./upload";
@@ -18,12 +18,18 @@ export function EditPhotos({
   id,
   images,
   cover = true,
+  extra,
+  onCover,
   onChange,
 }: {
   id: string;
   images: SiteImage[];
   /** Whether the first one is the picture on the home page. */
   cover?: boolean;
+  /** More options for the first one. */
+  extra?: MenuItem[];
+  /** When the cover is shown somewhere else, any photo here can take its place. */
+  onCover?: (image: SiteImage) => void;
   onChange: (change: (now: SiteImage[]) => SiteImage[]) => void;
 }) {
   const { busy, error, run } = useUploads();
@@ -77,12 +83,13 @@ export function EditPhotos({
                       icon="more"
                       items={() => [
                         ...(image.caption ? [] : [{ name: "Add a caption", icon: "text" as const, run: () => document.getElementById(`${key}-caption`)?.focus() }]),
-                        ...(cover && i > 0 ? [{ name: "Make it the cover", icon: "star" as const, run: () => to(0) }] : []),
+                        ...(cover && (onCover || i > 0) ? [{ name: "Make it the cover", icon: "star" as const, run: () => (onCover ? onCover(image) : to(0)) }] : []),
                         ...(i > 0 ? [{ name: "Move earlier", icon: "toLeft" as const, run: () => to(i - 1) }] : []),
                         ...(i < images.length - 1 ? [{ name: "Move later", icon: "toRight" as const, run: () => to(i + 1) }] : []),
                         size("Automatic", undefined),
                         size("Full width", "wide"),
                         size("Half width", "half"),
+                        ...(i === 0 && !onCover && extra ? extra : []),
                         { name: "Remove", icon: "trash", group: "This", danger: true, run: () => onChange((now) => now.filter((x) => x.src !== image.src)) },
                       ]}
                     />
@@ -134,5 +141,43 @@ export function EditPhotos({
           </form>
       )}
     </div>
+  );
+}
+
+/** A project's cover while it is shown before the title. */
+export function EditCover({ id, image, extra, onChange }: { id: string; image: SiteImage; extra: MenuItem[]; onChange: (change: (now: SiteImage[]) => SiteImage[]) => void }) {
+  const key = `${id}-${image.src}`;
+  return (
+    <figure data-item data-fields data-area="gallery" className={cx(site.projectCover, styles.item)}>
+      <div className={styles.photoFrame}>
+        <span className={site.cover}>
+          <img src={image.src} alt="" />
+        </span>
+        <div className={styles.tools}>
+          <MenuButton
+            label="Options for the cover"
+            icon="more"
+            items={() => [
+              ...(image.caption || image.video ? [] : [{ name: "Add a caption", icon: "text" as const, run: () => document.getElementById(`${key}-caption`)?.focus() }]),
+              ...extra,
+              { name: "Remove", icon: "trash", group: "This", danger: true, run: () => onChange((now) => now.filter((x) => x.src !== image.src)) },
+            ]}
+          />
+        </div>
+      </div>
+      {!image.video && (
+        <figcaption>
+          <RichEdit
+            id={`${key}-caption`}
+            label="Cover caption"
+            placeholder="Caption"
+            optional
+            max={1000}
+            value={image.caption}
+            onChange={(caption) => onChange((now) => now.map((x) => (x.src === image.src ? { ...x, caption } : x)))}
+          />
+        </figcaption>
+      )}
+    </figure>
   );
 }

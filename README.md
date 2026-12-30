@@ -34,6 +34,7 @@ The editor looks like the site. Click any text, photo, link or logo to change it
 - **+** adds a project, a job, a section, or, on a project page, any kind of block: text, lists, photos, video, audio, PDFs, 3D models, before and after sliders, equations, code, buttons or another website. Everything else about an item is in its **…** menu. You can also drop files onto the page, or type `/` in the writing.
 - **Text:** select it for bold, italic, underline, highlight, color, links and code. Cmd+B, Cmd+I, Cmd+U and Cmd+K work too.
 - **Bento:** in Customize > Page, switch the home page to Bento, then drag tiles around and pull a corner to resize them.
+- **Cover:** on a project, click the three dots on its cover to show it below the title, above it, or as a banner. Every project's cover gets the same size.
 - **Customize** has colors, fonts, sizes and layouts. Click a part of the page to see only its settings, or search for one. Open a project first to give that project its own look. You can upload your own fonts here.
 - **Preview** shows the page as visitors see it, on a computer, tablet or phone, in light or dark.
 - **The dot by Publish** is green when everything is live and amber when you have changes. Click it for your versions: see before and after on the real page, undo one change, bring back an older version, or delete the old ones.

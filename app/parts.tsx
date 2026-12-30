@@ -53,6 +53,18 @@ export function Cover({ image, play, eager }: { image: SiteImage; play: "hover" 
   return <img src={image.src} alt="" loading={eager ? "eager" : "lazy"} />;
 }
 
+/** A project's cover before its title, the same size on every project. */
+export function ProjectCover({ image, title }: { image: SiteImage; title: string }) {
+  return (
+    <figure className={styles.projectCover} data-part="project-cover">
+      <span className={styles.cover}>
+        <img src={image.src} alt={plainText(image.caption) || `Photo of ${title}`} />
+      </span>
+      {image.caption && !image.video && <figcaption><Rich text={image.caption} /></figcaption>}
+    </figure>
+  );
+}
+
 /** Photos and videos, in rows. */
 export function Photos({ images, title, loop }: { images: SiteImage[]; title: string; loop?: boolean }) {
   return (

@@ -6,10 +6,10 @@ import { Rich } from "@/app/writeup";
 import site from "@/app/site.module.css";
 import type { BlockType } from "@/lib/blocks";
 import { cleanSite, cleanUrl } from "@/lib/clean";
-import { hasPage, homeTiles, projectGroups, sectionOrder, TILE_MAX } from "@/lib/projects";
+import { hasPage, homeTiles, projectGroups, sectionOrder, splitCover, TILE_MAX } from "@/lib/projects";
 import { plainText } from "@/lib/rich";
 import { fontFaces, styleProps, withLook, type Style } from "@/lib/style";
-import type { Experience, Project, Section, Site, SiteLink, Tile } from "@/lib/types";
+import type { Experience, Project, Section, Site, SiteImage, SiteLink, Tile } from "@/lib/types";
 import { findLogo, logout, saveDraft, saveSite } from "./actions";
 import styles from "./admin.module.css";
 import type { Issue } from "./check";
@@ -22,7 +22,7 @@ import { EditLinks } from "./links";
 import { EditModel } from "./model-edit";
 import { Menu, MenuButton, type MenuItem } from "./menu";
 import { MoveTools, type ItemProps } from "./move-tools";
-import { EditPhotos } from "./photos";
+import { EditCover, EditPhotos } from "./photos";
 import { PreviewView } from "./preview-frame";
 import { FormatBar, RichEdit } from "./rich-edit";
 import { EditSection, PRESETS, sectionAdds, SectionHead, type Preset } from "./section-edit";
@@ -707,6 +707,13 @@ export function Editor({ initial, initialDraft, direct }: { initial: Site; initi
                 draft={draft}
                 look={look}
                 onChange={editEntry<Project>("projects", project.id)}
+                onPlace={(projectCover) =>
+                  edit((now) => ({
+                    ...now,
+                    style: { ...now.style, projectCover },
+                    projects: now.projects.map(({ look: { projectCover: _, ...look }, ...p }) => ({ ...p, look })),
+                  }))
+                }
                 open={go}
                 onBack={() => {
                   go("");
@@ -1360,6 +1367,7 @@ function ProjectView({
   draft,
   look,
   onChange,
+  onPlace,
   open,
   onBack,
 }: {
@@ -1367,6 +1375,8 @@ function ProjectView({
   draft: Site;
   look: Style;
   onChange: Change<Project>;
+  /** Where every project shows its cover. */
+  onPlace: (place: Style["projectCover"]) => void;
   open: (id: string) => void;
   onBack: () => void;
 }) {
@@ -1376,12 +1386,23 @@ function ProjectView({
     ["role", "Role", "What you did"],
     ["tools", "Tools", "SolidWorks, Python"],
   ] as const;
+  const { cover, rest } = splitCover(p, look);
+  const editImages = (change: (now: SiteImage[]) => SiteImage[]) => onChange((now) => ({ ...now, images: change(now.images) }));
+  const places = (
+    [
+      ["below", "Below the title"],
+      ["above", "Above the title"],
+      ["banner", "Banner"],
+    ] as const
+  ).map(([place, name]): MenuItem => ({ name, icon: "photo", group: "Cover on every project", checked: look.projectCover === place, run: () => onPlace(place) }));
+  const top = cover && <EditCover id={`${p.id}-photos`} image={cover} extra={places} onChange={editImages} />;
   const status = p.inProgress && draft.style.status !== "hide";
   const pages = projectGroups(draft.projects.filter((x) => !x.hidden), draft.style).flatMap((g) => g.projects).filter(hasPage);
   const next = pages.length > 1 && look.nextLink === "show" ? pages[(pages.findIndex((x) => x.id === p.id) + 1) % pages.length] : null;
 
   return (
     <>
+      {look.projectCover === "banner" && top}
       <header className={site.band} data-area="header">
         <div className={`${site.inner} ${site.projectHero}`}>
           <nav className={site.back}>
@@ -1389,6 +1410,7 @@ function ProjectView({
               {draft.name || "Home page"}
             </button>
           </nav>
+          {look.projectCover === "above" && top}
           <div data-fields>
           <h1 className={site.name}>
             <Edit id={`${p.id}-title`} label="Project title" placeholder="Project title" value={p.title} onChange={(title) => set({ title })} />
@@ -1414,12 +1436,14 @@ function ProjectView({
       </header>
       <main className={`${site.inner} ${site.main}`}>
         <div className={site.projectBody}>
-          <div className={cx(site.media, !p.model && !p.images.length && styles.bare)}>
+          <div className={cx(site.media, !p.model && !rest.length && styles.bare)}>
             <EditModel project={p} style={look} onChange={onChange} />
             <EditPhotos
               id={`${p.id}-photos`}
-              images={p.images}
-              onChange={(change) => onChange((now) => ({ ...now, images: change(now.images) }))}
+              images={rest}
+              extra={p.look.header === "photo" ? undefined : places}
+              onCover={cover ? (image) => editImages((now) => [image, ...now.filter((x) => x.src !== image.src)]) : undefined}
+              onChange={(change) => editImages((now) => (cover && !cover.video ? [...now.slice(0, 1), ...change(now.slice(1))] : change(now)))}
             />
           </div>
           <div className={site.words}>

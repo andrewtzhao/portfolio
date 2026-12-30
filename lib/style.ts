@@ -87,6 +87,7 @@ const CHOICES = {
   summaries: ["show", "hide"],
   tools: ["hide", "show"],
 
+  projectCover: ["below", "above", "banner"],
   projectLayout: ["pictures", "writing", "side"],
   gallery: ["grid", "stack", "strip"],
   facts: ["row", "table"],

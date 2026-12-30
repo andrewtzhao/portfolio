@@ -930,6 +930,60 @@ a.project:focus-visible {
 
 /* Project page */
 
+/* The cover before the title. It has one size, whatever the photo's own shape. */
+.projectCover {
+  margin: 0;
+}
+
+.projectCover .cover {
+  aspect-ratio: 2 / 1;
+  margin: 0;
+}
+
+.projectCover figcaption {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.94em;
+  text-align: left;
+}
+
+.projectHero .projectCover {
+  margin-bottom: clamp(28px, 5vh, 44px);
+}
+
+.projectHero .back:has(+ .projectCover) {
+  margin-bottom: 24px;
+}
+
+.projectCover + .band .projectHero {
+  padding-top: 28px;
+}
+
+.projectCover + .band .back {
+  margin-bottom: 32px;
+}
+
+.projectHero .projectCover figcaption {
+  color: var(--soft);
+}
+
+.frame[data-project-cover="banner"] .projectCover .cover {
+  aspect-ratio: auto;
+  height: clamp(200px, 32vw, 420px);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.frame[data-project-cover="banner"] .projectCover .cover::after {
+  display: none;
+}
+
+.frame[data-project-cover="banner"] .projectCover figcaption {
+  max-width: calc(var(--column) + 48px);
+  margin-inline: auto;
+  padding-inline: 24px;
+}
+
 .back {
   margin-bottom: clamp(40px, 8vh, 72px);
   color: var(--soft);
@@ -1538,6 +1592,7 @@ a.project:focus-visible {
 
 /* Photos, full screen */
 .photos img,
+.projectCover img,
 .inline > img {
   cursor: zoom-in;
 }

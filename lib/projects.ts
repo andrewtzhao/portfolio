@@ -1,4 +1,5 @@
-import type { Project, Site, Tile } from "./types";
+import type { Style } from "./style";
+import type { Project, Site, SiteImage, Tile } from "./types";
 
 /** Page addresses come from the title: "Solar Car" lives at /projects/solar-car. */
 export function withSlugs(projects: Project[]): (Project & { slug: string })[] {
@@ -61,3 +62,11 @@ export const withoutHidden = (s: Site): Site => ({
   experience: s.experience.filter((e) => !e.hidden),
   sections: s.sections.filter((x) => !x.hidden),
 });
+
+/** The picture to show before a project's title, if any, and the photos left to show further down. */
+export function splitCover({ images, look }: Project, style: Style): { cover: SiteImage | null; rest: SiteImage[] } {
+  // A photo header of its own already shows the cover up there.
+  const cover = style.projectCover === "below" || look.header === "photo" ? null : (images[0] ?? null);
+  // A video is only a still picture up there, so it also stays where it can play.
+  return { cover, rest: cover && !cover.video ? images.slice(1) : images };
+}
