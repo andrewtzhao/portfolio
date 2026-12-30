@@ -57,3 +57,7 @@ On the live site, go to `yourdomain.com/admin`, sign in, edit, and press Publish
 - Only add fonts whose license allows web use. Trial fonts usually do not.
 - Uploads can be up to 200 MB each. Put long videos on YouTube or Vimeo and paste the link.
 - Custom HTML blocks run in a sandboxed frame. Code from the Code tab runs in the page itself, so only paste code you trust.
+
+## A copy on GitHub Pages
+
+`https://andrewtzhao.github.io` is a copy of the public pages, without the editor. The [andrewtzhao.github.io](https://github.com/andrewtzhao/andrewtzhao.github.io) repo checks the live site about every 15 minutes and republishes when something changed. To update it right away, run **Publish** under that repo's **Actions** tab.
