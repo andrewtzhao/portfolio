@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { newTab } from "@/lib/new-tab";
 import { parseBlocks } from "@/lib/blocks";
 import { cleanUrl } from "@/lib/clean";
 import { sectionOrder } from "@/lib/projects";
@@ -50,7 +51,7 @@ export function Paper({ site, tool, summary }: { site: Site; tool?: Show; summar
             shown(s.items).map((i) => (
               <article key={i.id} data-off={off(i.id)}>
                 <div className={styles.row}>
-                  <h3>{i.url ? <a href={cleanUrl(i.url) || undefined}>{i.title}</a> : i.title}</h3>
+                  <h3>{i.url ? <a href={cleanUrl(i.url) || undefined} {...newTab(cleanUrl(i.url))}>{i.title}</a> : i.title}</h3>
                   <span>{i.date}{tool?.(i.id, i.title)}</span>
                 </div>
                 {i.detail && <div className={styles.points}><Blocks text={i.detail} /></div>}
@@ -109,7 +110,7 @@ export function Paper({ site, tool, summary }: { site: Site; tool?: Show; summar
         {links.length > 0 && (
           <p className={styles.contact}>
             {links.map((url) => (
-              <a key={url} href={url}>{plainUrl(url)}</a>
+              <a key={url} href={url} {...newTab(url)}>{plainUrl(url)}</a>
             ))}
           </p>
         )}

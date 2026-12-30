@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { newTab } from "@/lib/new-tab";
 import { isVideoFile } from "@/lib/embed";
 import { plainText } from "@/lib/rich";
 import type { SiteImage, SiteLink } from "@/lib/types";
@@ -82,7 +83,7 @@ export function Links({ links }: { links: SiteLink[] }) {
     <ul className={styles.links} data-part="links">
       {links.map((link) => (
         <li key={link.label + link.url}>
-          <a href={link.url} className={styles.link}>
+          <a href={link.url} {...newTab(link.url)} className={styles.link}>
             <LinkIcon url={link.url} />
             <span className={styles.linkLabel}>{link.label}</span>
           </a>

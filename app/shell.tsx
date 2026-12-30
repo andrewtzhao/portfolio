@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { newTab } from "@/lib/new-tab";
 import { sectionOrder } from "@/lib/projects";
 import { fontFaces, styleProps, type Style } from "@/lib/style";
 import type { Site, SiteImage, Snippet } from "@/lib/types";
@@ -47,15 +48,15 @@ export function Shell({
       {style.nav === "show" && (
         <nav className={styles.nav} aria-label="Menu" data-part="nav">
           <div className={styles.inner}>
-            <a href="/">{site.name}</a>
+            <a href="/" {...(page === "home" ? {} : newTab("/"))}>{site.name}</a>
             <ul>
               {sectionNames(site).map((s) => (
                 <li key={s.id}>
-                  <a href={`/#${s.id}`}>{s.name}</a>
+                  <a href={`/#${s.id}`} {...(page === "home" ? {} : newTab("/"))}>{s.name}</a>
                 </li>
               ))}
               <li>
-                <a href="/resume">Resume</a>
+                <a href="/resume" {...newTab("/resume")}>Resume</a>
               </li>
             </ul>
           </div>

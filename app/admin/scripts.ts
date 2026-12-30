@@ -124,6 +124,7 @@ const draw = () => {
     const a = document.createElement("a");
     a.href = href;
     a.textContent = name;
+    if (!href.startsWith("mailto:")) a.target = "_blank";
     a.style.cssText = "display:block;padding:8px 10px;border-radius:7px;text-decoration:none;" + (i ? "" : "background:var(--raised)");
     return a;
   }));

@@ -1,4 +1,5 @@
 import katex from "katex";
+import { newTab } from "@/lib/new-tab";
 import "katex/dist/katex.min.css";
 import type { ReactNode } from "react";
 import { JOINED, parseBlocks, readMedia, readMore, type Block, type BlockType } from "@/lib/blocks";
@@ -30,7 +31,7 @@ export function Rich({ text, flat }: { text: string; flat?: boolean }) {
     if (m.b) node = <strong>{node}</strong>;
     if (m.mark) node = <mark>{node}</mark>;
     if (m.c) node = <span className={styles.tinted} style={{ "--tint": m.c } as React.CSSProperties}>{node}</span>;
-    if (m.a && !flat) node = <a href={m.a}>{node}</a>;
+    if (m.a && !flat) node = <a href={m.a} {...newTab(m.a)}>{node}</a>;
     return <span key={i} style={{ display: "contents" }}>{node}</span>;
   });
 }
@@ -47,7 +48,7 @@ export function Media({ type, text, bare }: { type: BlockType; text: string; bar
   const [url = "", other = ""] = urls.map(cleanUrl);
   if (!url || (type === "compare" && !other)) return null;
   if (type === "button")
-    return <p className={styles.action} data-part="button"><a href={url}>{caption || url.replace(/^(mailto:|https?:\/\/(www\.)?)/, "")}</a></p>;
+    return <p className={styles.action} data-part="button"><a href={url} {...newTab(url)}>{caption || url.replace(/^(mailto:|https?:\/\/(www\.)?)/, "")}</a></p>;
   if (type === "file")
     return (
       <div className={styles.file}>

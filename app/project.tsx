@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { newTab } from "@/lib/new-tab";
 import { hasPage, projectGroups, withSlugs } from "@/lib/projects";
 import { withLook } from "@/lib/style";
 import type { Project, Site } from "@/lib/types";
@@ -31,7 +32,7 @@ export function ProjectPage({ site, project, run }: { site: Site; project: Proje
       <header className={styles.band} data-part="header">
         <div className={`${styles.inner} ${styles.projectHero}`}>
           <nav className={styles.back}>
-            <Link href="/">{site.name}</Link>
+            <Link href="/" {...newTab("/")}>{site.name}</Link>
           </nav>
           <h1 className={styles.name} data-part="name">{project.title}</h1>
           {project.summary && <p className={styles.intro} data-part="intro"><Rich text={project.summary} /></p>}
@@ -81,7 +82,7 @@ export function ProjectPage({ site, project, run }: { site: Site; project: Proje
         {next && style.nextLink === "show" && (
           <nav className={styles.next}>
             <span>Next project</span>
-            <Link href={`/projects/${next.slug}`}>{next.title}</Link>
+            <Link href={`/projects/${next.slug}`} {...newTab("/")}>{next.title}</Link>
           </nav>
         )}
         <PhotoViewer />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { newTab } from "@/lib/new-tab";
 import { cleanUrl } from "@/lib/clean";
 import { isVideoFile, playerUrl } from "@/lib/embed";
 import styles from "./site.module.css";
@@ -20,7 +21,7 @@ export function Video({ src, title, poster, loop }: { src: string; title?: strin
         referrerPolicy="strict-origin-when-cross-origin"
       />
     );
-  if (!isVideoFile(src)) return <a href={cleanUrl(src)}>{title || src}</a>;
+  if (!isVideoFile(src)) return <a href={cleanUrl(src)} {...newTab(src)}>{title || src}</a>;
   return loop ? <Clip src={src} poster={poster} when="visible" /> : <video className={styles.clip} src={src} poster={poster} controls playsInline preload="metadata" />;
 }
 

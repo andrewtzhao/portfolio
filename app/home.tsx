@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { newTab } from "@/lib/new-tab";
 import { hasPage, homeTiles, projectGroups, sectionOrder, withSlugs } from "@/lib/projects";
 import type { Project, Section, Site } from "@/lib/types";
 import { Cover, Links, Logo, Photos, StatusIcon, tileSpan, Tools } from "./parts";
@@ -92,7 +93,7 @@ function Card({ project: p, style, label, eager }: { project: Project & { slug: 
   );
   const shared = { className: styles.project, "data-size": p.size || undefined, "data-part": "project", "data-id": p.id };
   return hasPage(p) ? (
-    <Link href={`/projects/${p.slug}`} {...shared}>
+    <Link href={`/projects/${p.slug}`} {...newTab("/")} {...shared}>
       {content}
     </Link>
   ) : (
@@ -130,7 +131,7 @@ function Experience({ site }: { site: Site }) {
             <div className={styles.info}>
               <div className={styles.row}>
                 <h3 className={styles.title}>
-                  {e.url ? <a href={e.url}>{e.company || e.role}</a> : e.company || e.role}
+                  {e.url ? <a href={e.url} {...newTab(e.url)}>{e.company || e.role}</a> : e.company || e.role}
                 </h3>
                 {e.dates && <span className={styles.date}>{e.dates}</span>}
               </div>
@@ -176,7 +177,7 @@ function Extra({ section: s, style }: { section: Section; style: Site["style"] }
             <figure key={item.id}>
               <blockquote><Rich text={item.detail} /></blockquote>
               <figcaption>
-                {item.url ? <a href={item.url}>{item.title}</a> : item.title}
+                {item.url ? <a href={item.url} {...newTab(item.url)}>{item.title}</a> : item.title}
                 {item.date && <span>{item.date}</span>}
               </figcaption>
             </figure>
@@ -188,7 +189,7 @@ function Extra({ section: s, style }: { section: Section; style: Site["style"] }
           {s.items.map((item) => (
             <div key={item.id} className={styles.entry}>
               <div className={styles.row}>
-                <h3 className={styles.title}>{item.url ? <a href={item.url}>{item.title || item.url}</a> : item.title}</h3>
+                <h3 className={styles.title}>{item.url ? <a href={item.url} {...newTab(item.url)}>{item.title || item.url}</a> : item.title}</h3>
                 {item.date && <span className={styles.date}>{item.date}</span>}
               </div>
               {item.detail && <div className={styles.text}><Blocks text={item.detail} /></div>}

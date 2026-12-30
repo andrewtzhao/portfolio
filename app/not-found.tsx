@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { newTab } from "@/lib/new-tab";
 import { DEFAULT_STYLE, styleProps } from "@/lib/style";
 import styles from "./site.module.css";
 
@@ -10,7 +11,7 @@ export default function NotFound() {
           <h1 className={styles.name}>Page not found</h1>
           <p className={styles.intro}>It may have been renamed or removed.</p>
           <p className={styles.links}>
-            <Link href="/" className={styles.link}>
+            <Link href="/" {...newTab("/")} className={styles.link}>
               Go to the home page
             </Link>
           </p>
