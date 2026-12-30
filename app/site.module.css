@@ -316,7 +316,15 @@
 }
 
 .band:has(.projectHero) {
-  --end: calc(var(--space) * clamp(28px, 5vh, 44px));
+  --end: calc(var(--space) * clamp(20px, 3vh, 28px));
+}
+
+.frame[data-header="gradient"]:has(.projectHero) {
+  --below: calc(var(--space) * 14px);
+}
+
+.frame:is([data-header="solid"], [data-header="photo"]):has(.projectHero) .main {
+  padding-top: calc(var(--space) * clamp(28px, 4vh, 40px));
 }
 
 .projectHero {
@@ -1058,7 +1066,7 @@ a.project:focus-visible {
 .projectBody {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 48px;
+  gap: 32px;
 }
 
 .media {
@@ -1192,7 +1200,7 @@ a.project:focus-visible {
 
 .writeup {
   max-width: 40em;
-  margin-top: 48px;
+  margin-top: 36px;
 }
 
 .writeup h2,

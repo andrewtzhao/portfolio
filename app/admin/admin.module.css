@@ -2316,6 +2316,11 @@
   pointer-events: none;
 }
 
+/* An empty table takes no room, so what follows starts where it does on the site. */
+.canvas [data-area="facts"][data-optional]:not(:focus-within) + * {
+  margin-top: 0;
+}
+
 .canvas [data-fields]:focus-within [data-optional] {
   position: relative;
   opacity: 1;
