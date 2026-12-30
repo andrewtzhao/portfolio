@@ -1,2 +1,2 @@
-/** Every link opens a new tab, so your site stays open. An email opens the mail app instead. */
-export const newTab = (url: string) => (/^mailto:/i.test(url) ? {} : { target: "_blank", rel: "noopener" });
+/** Links to other websites and to files open a new tab. Your own pages stay in the same one, and an email opens the mail app. */
+export const newTab = (url: string) => (/^https?:|^\/uploads\//i.test(url) ? { target: "_blank", rel: "noopener" } : {});

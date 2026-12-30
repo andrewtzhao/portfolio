@@ -1,5 +1,4 @@
 import "@fontsource/cmu-serif/index.css";
-import { newTab } from "@/lib/new-tab";
 import "@fontsource/cmu-serif/latin-italic.css";
 import "@fontsource/cmu-serif/700.css";
 import type { Metadata } from "next";
@@ -23,7 +22,7 @@ export default async function ResumePage() {
   return (
     <main className={styles.desk} data-part="page">
       <nav className={styles.toolbar}>
-        <Link href="/" {...newTab("/")}>{site.name}</Link>
+        <Link href="/">{site.name}</Link>
         <PrintButton />
       </nav>
       <Paper site={site} />

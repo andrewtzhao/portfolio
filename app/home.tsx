@@ -93,7 +93,7 @@ function Card({ project: p, style, label, eager }: { project: Project & { slug: 
   );
   const shared = { className: styles.project, "data-size": p.size || undefined, "data-part": "project", "data-id": p.id };
   return hasPage(p) ? (
-    <Link href={`/projects/${p.slug}`} {...newTab("/")} {...shared}>
+    <Link href={`/projects/${p.slug}`} {...shared}>
       {content}
     </Link>
   ) : (
