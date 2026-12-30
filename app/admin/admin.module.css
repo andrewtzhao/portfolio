@@ -2780,3 +2780,15 @@
     margin-left: auto;
   }
 }
+
+/* A project's words on the home page */
+
+.openText {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.untitled {
+  color: var(--muted);
+}

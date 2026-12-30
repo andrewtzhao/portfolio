@@ -260,7 +260,7 @@ export function Editor({ initial, initialDraft, direct }: { initial: Site; initi
       ...(kind === "sections" && { order: sectionOrder(s).flatMap((id) => (id === entry.id ? [id, copy.id] : [id])) }),
     }));
     if (kind === "projects" && view) go(copy.id);
-    focus(`${copy.id}-${kind === "experience" ? "company" : "title"}`);
+    focus(`${copy.id}-${kind === "experience" ? "company" : "title"}`, `${copy.id}-menu`);
   };
 
   const remove = (kind: Kind, entry: Entry) => {
@@ -1133,6 +1133,7 @@ function ProjectCard({
   itemProps,
   ...item
 }: ItemProps & { project: Project; showTools: boolean; label: boolean; sizes?: MenuItem[]; onChange: Change<Project>; onOpen: () => void }) {
+  const { focus } = useUi();
   const set = (patch: Partial<Project>) => onChange((now) => ({ ...now, ...patch }));
   const { busy, error, run } = useUploads();
   const add = (files: File[]) => {
@@ -1211,32 +1212,35 @@ function ProjectCard({
           Uploading
         </div>
       )}
-      <div className={site.info}>
-        <div className={site.row}>
-          <h3 className={site.title}>
-            <Edit id={`${p.id}-title`} label="Project title" placeholder="Project title" value={p.title} onChange={(title) => set({ title })} />
+      {/* Opens the project like the picture does, with the cursor in the words that were clicked. */}
+      <a
+        href={`#${p.id}`}
+        draggable={false}
+        className={cx(site.info, styles.openText)}
+        onClick={(e) => {
+          e.preventDefault();
+          const field = (e.target as Element).closest<HTMLElement>("[data-field]")?.dataset.field;
+          onOpen();
+          if (field && matchMedia("(hover: hover)").matches) focus(`${p.id}-${field}`);
+        }}
+      >
+        <span className={site.row}>
+          <h3 className={site.title} data-field="title">
+            {p.title || <span className={styles.untitled}>Project title</span>}
           </h3>
-          <span className={site.date}>
-            {label && <span className={site.status}><StatusIcon done={false} />In progress</span>}
-            <Edit id={`${p.id}-year`} label={`Year for ${name}`} placeholder="Year" optional value={p.year} onChange={(year) => set({ year })} />
-          </span>
-        </div>
-        <div className={site.text}>
-          <RichEdit
-            id={`${p.id}-summary`}
-            label={`Summary of ${name}`}
-            placeholder="Summary"
-            optional
-            max={1000}
-            value={p.summary}
-            onChange={(summary) => set({ summary })}
-          />
-        </div>
+          {(p.year || label) && (
+            <span className={site.date}>
+              {label && <span className={site.status}><StatusIcon done={false} />In progress</span>}
+              {p.year && <span data-field="year">{p.year}</span>}
+            </span>
+          )}
+        </span>
+        {p.summary && <span className={site.text} data-field="summary"><Rich text={p.summary} flat /></span>}
         {showTools && <Tools tools={p.tools} />}
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      </div>
+      </a>
+      <p className={styles.error} role="alert">
+        {error}
+      </p>
     </div>
   );
 }
