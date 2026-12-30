@@ -63,7 +63,8 @@ const CHOICES = {
   letterCase: ["normal", "lower", "upper"],
   textSize: ["medium", "small", "large"],
 
-  header: ["plain", "solid", "photo"],
+  header: ["plain", "solid", "gradient", "photo"],
+  gradientWay: ["down", "across", "diagonal", "glow"],
   nav: ["hide", "show"],
   align: ["left", "center"],
   headerSize: ["normal", "compact", "tall"],
@@ -115,7 +116,8 @@ const CHOICES = {
 /** Exact values that replace the ready-made sizes above: lowest, highest, step. */
 export const RANGES = {
   name: [18, 140, 1],
-  text: [13, 22, 0.5],
+  text: [12, 24, 0.5],
+  title: [12, 60, 0.5],
   leading: [1.2, 2.1, 0.05],
   tracking: [-0.05, 0.12, 0.005],
   portrait: [40, 320, 4],
@@ -141,6 +143,9 @@ export type Style = { [K in keyof Choices]: Choices[K][number] } & {
   pageColor: string;
   /** "#rrggbb", used when `ink` is "custom". */
   inkColor: string;
+  /** "#rrggbb", the two ends of a gradient header. */
+  gradientFrom: string;
+  gradientTo: string;
   exact: Partial<Record<RangeKey, number>>;
 };
 
@@ -178,6 +183,8 @@ export function cleanStyle(value: unknown): Style {
     color: hex(v.color, COLORS[0].value),
     pageColor: hex(v.pageColor, "#eef2f6"),
     inkColor: hex(v.inkColor, "#1b1c1f"),
+    gradientFrom: hex(v.gradientFrom, "#17386f"),
+    gradientTo: hex(v.gradientTo, "#3d72c2"),
     exact: Object.fromEntries(
       Object.entries(RANGES).flatMap(([key, [low, high]]) => {
         const n = (v.exact as Record<string, unknown> | undefined)?.[key];
@@ -225,8 +232,17 @@ function brightness(color: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Whether white text is easier to read on this color than black text. */
-const needsWhite = (color: string) => 1.05 / (brightness(color) + 0.05) >= (brightness(color) + 0.05) / 0.055;
+/** Whether white text is easier to read on these colors than black text. With two, the harder one counts. */
+const needsWhite = (...colors: string[]) => {
+  const light = colors.map((c) => brightness(c) + 0.05);
+  return 1.05 / Math.max(...light) >= Math.min(...light) / 0.055;
+};
+
+const WAYS = { down: "linear-gradient(to bottom", across: "linear-gradient(to right", diagonal: "linear-gradient(135deg", glow: "radial-gradient(120% 140% at 50% 0%" };
+
+/** How big titles are until they get a size of their own. The text slider leaves them alone. */
+export const titleSize = (s: Style) =>
+  Math.round({ small: 14, medium: 15, large: 17 }[s.textSize] * (s.headings === "loud" ? 1.3 : 1.0667) * 2) / 2;
 
 /** Goes on the element around a page. site.module.css reads these. */
 export function styleProps(s: Style, banner: SiteImage | null) {
@@ -244,10 +260,13 @@ export function styleProps(s: Style, banner: SiteImage | null) {
     ]),
   );
   const heading = fontOf(s.headingFont);
-  const { name, text, leading, tracking, portrait, gap, logo, column, space, radius } = s.exact;
+  const { name, text, title = text && titleSize(s), leading, tracking, portrait, gap, logo, column, space, radius } = s.exact;
   const exact = {
     "--name": name && `min(${name}px, 13vw)`,
     "--size": text && `${text}px`,
+    "--title": title && `min(${title}px, 11vw)`,
+    // Section titles keep their proportion to the other titles.
+    "--heading": title && `min(${Math.round(title * (s.headings === "loud" ? 1.346 : 0.875) * 10) / 10}px, 12vw)`,
     "--leading": leading,
     "--tracking": tracking && `${tracking}em`,
     "--portrait": portrait && `min(${portrait}px, 60vw)`,
@@ -271,6 +290,11 @@ export function styleProps(s: Style, banner: SiteImage | null) {
       ...(custom && { "--page": s.pageColor }),
       ...(s.ink === "custom" && { "--ink": s.inkColor }),
       ...Object.fromEntries(Object.entries(exact).filter(([, value]) => value || value === 0)),
+      ...(look.header === "gradient" && {
+        "--gradient": `${WAYS[s.gradientWay]}, ${s.gradientFrom}, ${s.gradientTo})`,
+        "--gradient-from": s.gradientFrom,
+        "--on-gradient": needsWhite(s.gradientFrom, s.gradientTo) ? "#ffffff" : "#111111",
+      }),
       ...(look.header === "photo" && banner && { "--banner": `url("${banner.src}")` }),
     } as CSSProperties,
   };

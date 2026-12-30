@@ -5,12 +5,14 @@ import { Live } from "@/app/live";
 import site from "@/app/site.module.css";
 import { Equation, Media } from "@/app/writeup";
 import { DIVIDER, isCode, JOINED, joinBlocks, MEDIA, parseBlocks, readMark, readMedia, readMore, writeMedia, writeMore, type Block, type BlockType } from "@/lib/blocks";
-import { cleanUrl, MAX_BODY as MAX } from "@/lib/clean";
+import { cleanUrl, isUpload, MAX_BODY as MAX } from "@/lib/clean";
+import type { SiteImage } from "@/lib/types";
 import styles from "./admin.module.css";
 import { CodeBox } from "./code-box";
+import { Cropper, PullCorner } from "./crop";
 import { Menu, MenuButton, type MenuItem } from "./menu";
 import { cursorAtStart, cursorToEnd, fromMarkdown, htmlToRich, RichEdit, splitAtCursor } from "./rich-edit";
-import { cx, Edit, FileButton, Icon, moveTo, useReorder, useUi, useUploads, type IconName } from "./ui";
+import { cx, Edit, FileButton, Icon, IconButton, moveTo, useReorder, useUi, useUploads, type IconName } from "./ui";
 import { ACCEPT, uploadAny, type FileKind } from "./upload";
 
 type Row = Block & { key: number };
@@ -323,6 +325,9 @@ function Other({ id, row, color, onText }: { id: string; row: Row; color: string
   return <MediaRow id={id} row={row} onText={onText} />;
 }
 
+/** From a quarter of the column to all of it. */
+const INLINE_SIZES = Array.from({ length: 16 }, (_, i) => (25 + i * 5) / 100);
+
 const LINK_HINTS: Partial<Record<BlockType, string>> = {
   photo: "Or paste a link",
   video: "Or a YouTube or Vimeo link",
@@ -334,7 +339,9 @@ const LINK_HINTS: Partial<Record<BlockType, string>> = {
 
 function MediaRow({ id, row, onText }: { id: string; row: Row; onText: (text: string) => void }) {
   const { type, text } = row;
-  const { urls, caption } = readMedia(type, text);
+  const { urls, caption, width } = readMedia(type, text);
+  const [live, setLive] = useState<number | null>(null);
+  const [cropping, setCropping] = useState<SiteImage | null>(null);
   const { busy, error, run } = useUploads();
   const [percent, setPercent] = useState(0);
   const [link, setLink] = useState("");
@@ -358,7 +365,33 @@ function MediaRow({ id, row, onText }: { id: string; row: Row; onText: (text: st
   if (ready)
     return (
       <div className={styles.media} id={id} tabIndex={-1}>
-        <Media type={type} text={writeMedia(urls, type === "button" ? caption : "")} bare />
+        {type === "photo" ? (
+          <div className={cx(styles.photoFrame, styles.inlinePhoto)} data-sized style={{ width: `${live ?? width ?? 100}%` }}>
+            <Media type={type} text={writeMedia(urls, "")} bare />
+            {isUpload(urls[0]) && !/\.gif$/i.test(urls[0]) && (
+              <div className={styles.tools}>
+                <IconButton
+                  icon="crop"
+                  label="Crop"
+                  onClick={(e) => {
+                    const img = e.currentTarget.closest("[data-sized]")?.querySelector("img");
+                    if (img?.naturalWidth) setCropping({ src: urls[0], width: img.naturalWidth, height: img.naturalHeight, caption: "" });
+                  }}
+                />
+              </div>
+            )}
+            <PullCorner
+              name="this photo"
+              size={(width ?? 100) / 100}
+              sizes={INLINE_SIZES}
+              onLive={(to) => setLive(to === null ? null : Math.round(to * 100))}
+              onSize={(to) => onText(writeMedia(urls, caption, Math.round(to * 100)))}
+            />
+            {cropping && <Cropper image={cropping} onDone={(cut) => onText(writeMedia([cut.src], caption, width))} onClose={() => setCropping(null)} />}
+          </div>
+        ) : (
+          <Media type={type} text={writeMedia(urls, type === "button" ? caption : "")} bare />
+        )}
         <div className={styles.mediaCaption}>
           {type === "file" && <Icon name="file" />}
           <RichEdit
@@ -366,7 +399,7 @@ function MediaRow({ id, row, onText }: { id: string; row: Row; onText: (text: st
             label={type === "button" ? "Words on the button" : "Caption"}
             placeholder={type === "button" ? "Button text" : type === "file" ? "File name" : "Caption"}
             value={caption}
-            onChange={(c) => onText(writeMedia(urls, c))}
+            onChange={(c) => onText(writeMedia(urls, c, width))}
           />
         </div>
       </div>

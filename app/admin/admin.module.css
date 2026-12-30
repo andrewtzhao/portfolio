@@ -2466,7 +2466,8 @@
 }
 
 @media (hover: hover) {
-  .tileBox:not(:hover, :focus-within, [data-resizing]) .resize {
+  .tileBox:not(:hover, :focus-within, [data-resizing]) .resize,
+  .photoFrame:not(:hover, :focus-within, [data-resizing] *) > .resize {
     opacity: 0;
   }
 }
@@ -2638,4 +2639,144 @@
   right: 0;
   left: auto;
   transform: none;
+}
+
+/* Photos: pulling a corner, and cropping */
+
+.resize[data-pull] {
+  right: 6px;
+  bottom: 6px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.08);
+  cursor: ew-resize;
+}
+
+:is([data-gallery="stack"], [data-gallery="strip"]) figure .resize {
+  display: none;
+}
+
+.inlinePhoto figure {
+  margin: 0;
+}
+
+.inlinePhoto img {
+  width: 100%;
+}
+
+.photoFrame:hover > .tools,
+.photoFrame:focus-within > .tools {
+  opacity: 1;
+}
+
+.twoColors {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.twoColors .colorPick {
+  margin: 0;
+}
+
+.cropper {
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.cropper::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.cropStage {
+  position: relative;
+  width: fit-content;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--raised);
+  touch-action: none;
+  user-select: none;
+}
+
+.cropStage img {
+  display: block;
+  width: auto;
+  max-width: min(860px, calc(100vw - 58px));
+  height: auto;
+  max-height: calc(100dvh - 170px);
+}
+
+.cropBox {
+  position: absolute;
+  outline: 1px solid #fff;
+  outline-offset: -1px;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.55);
+  cursor: move;
+}
+
+.cropBox:focus-visible {
+  outline-width: 2px;
+}
+
+.cropBox i {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+}
+
+.cropBox i::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+}
+
+.cropBox i[data-at*="n"] { top: -4px; }
+.cropBox i[data-at*="s"] { bottom: -4px; }
+.cropBox i[data-at*="w"] { left: -4px; }
+.cropBox i[data-at*="e"] { right: -4px; }
+.cropBox i:is([data-at="n"], [data-at="s"]) { left: calc(50% - 12px); cursor: ns-resize; }
+.cropBox i:is([data-at="e"], [data-at="w"]) { top: calc(50% - 12px); cursor: ew-resize; }
+.cropBox i:is([data-at="nw"], [data-at="se"]) { cursor: nwse-resize; }
+.cropBox i:is([data-at="ne"], [data-at="sw"]) { cursor: nesw-resize; }
+
+.cropBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cropBar .scope {
+  display: flex;
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+}
+
+.cropBar > span {
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .cropBar > span {
+    flex-basis: 100%;
+  }
+
+  .cropBar > span + .button {
+    margin-left: auto;
+  }
 }

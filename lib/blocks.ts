@@ -78,14 +78,18 @@ export function joinBlocks(blocks: Block[]): string {
 }
 
 /** A media block holds one address, or two for a comparison, then the caption. */
-export function readMedia(type: BlockType, text: string): { urls: string[]; caption: string } {
+/** `width` is how much of the column a photo takes, in percent. It is stored at the end of the address: "#w=60". */
+export function readMedia(type: BlockType, text: string): { urls: string[]; caption: string; width?: number } {
   const words = text.split(" ");
   const n = type === "compare" ? 2 : 1;
+  const sized = type === "photo" && words[0].match(/^(.+)#w=(\d{2})$/);
+  if (sized) return { urls: [sized[1]], caption: words.slice(1).join(" "), width: Number(sized[2]) };
   return { urls: words.slice(0, n).map((u) => (u === "-" ? "" : u)), caption: words.slice(n).join(" ") };
 }
 
 /** "-" keeps the place of an address that is still missing. */
-export const writeMedia = (urls: string[], caption: string) =>
+export const writeMedia = (urls: string[], caption: string, width?: number): string =>
+  width && width < 100 && urls[0] ? writeMedia([`${urls[0]}#w=${width}`], caption) :
   urls.some(Boolean) || caption ? [...urls.map((u) => u.replace(/\s/g, "%20") || "-"), caption.replace(/\n/g, " ")].join(" ").trimEnd() : "";
 
 export function readMore(text: string): { title: string; text: string } {

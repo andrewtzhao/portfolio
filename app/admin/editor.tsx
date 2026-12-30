@@ -20,6 +20,7 @@ import { copyPage } from "./copy-ai";
 import { HistoryView } from "./history-view";
 import { EditLinks } from "./links";
 import { EditModel } from "./model-edit";
+import { canCrop, Cropper } from "./crop";
 import { Menu, MenuButton, type MenuItem } from "./menu";
 import { MoveTools, type ItemProps } from "./move-tools";
 import { EditCover, EditPhotos } from "./photos";
@@ -856,6 +857,7 @@ function HomeView(props: {
   };
   const set = (patch: Partial<Site>) => edit((s) => ({ ...s, ...patch }));
   const portrait = useUploads();
+  const [cropping, setCropping] = useState(false);
   const projects = useReorder((from, to) => props.reorder("projects", from, to));
   const jobs = useReorder((from, to) => props.reorder("experience", from, to));
 
@@ -1021,8 +1023,12 @@ function HomeView(props: {
             </FileButton>
             {draft.photo && (
               <div className={styles.tools}>
+                {canCrop(draft.photo) && <IconButton icon="crop" label="Crop your photo" onClick={() => setCropping(true)} />}
                 <IconButton icon="trash" label="Remove your photo" onClick={() => set({ photo: null })} />
               </div>
+            )}
+            {draft.photo && cropping && (
+              <Cropper square image={draft.photo} onDone={(cut) => edit((s) => ({ ...s, photo: s.photo && { ...s.photo, ...cut } }))} onClose={() => setCropping(false)} />
             )}
             <p className={styles.error} role="alert">
               {portrait.error}

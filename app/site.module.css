@@ -214,6 +214,40 @@
   background-size: cover;
 }
 
+.frame[data-header="gradient"] .band {
+  --accent: var(--gradient-from);
+  --on-accent: var(--on-gradient);
+  --below: calc(var(--space) * clamp(48px, 8vh, 80px));
+  position: relative;
+  border: 0;
+  background: none;
+}
+
+/* Keeps the colors behind the text, and in front of the page's own background. */
+.frame[data-header="gradient"] {
+  isolation: isolate;
+}
+
+/* The colors melt into the page. They start to fade under the links and are gone before the next part. */
+.frame[data-header="gradient"] .band::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 calc(-1 * var(--below));
+  z-index: -1;
+  background: var(--gradient);
+  --from: calc(100% - var(--below) - min(1, var(--space)) * clamp(48px, 8vh, 80px));
+  --long: calc(100% - var(--from));
+  mask-image: linear-gradient(
+    #000 var(--from),
+    rgb(0 0 0 / 0.92) calc(var(--from) + var(--long) * 0.15),
+    rgb(0 0 0 / 0.74) calc(var(--from) + var(--long) * 0.32),
+    rgb(0 0 0 / 0.5) calc(var(--from) + var(--long) * 0.5),
+    rgb(0 0 0 / 0.26) calc(var(--from) + var(--long) * 0.68),
+    rgb(0 0 0 / 0.08) calc(var(--from) + var(--long) * 0.85),
+    transparent
+  );
+}
+
 .frame[data-header="plain"] .band {
   background: none;
   color: var(--ink);
@@ -224,7 +258,7 @@
   padding-top: 0;
 }
 
-.frame[data-header-line="line"] .band {
+.frame[data-header-line="line"]:not([data-header="gradient"]) .band {
   border-bottom: 1px solid var(--line);
 }
 
@@ -1006,7 +1040,7 @@ a.project:focus-visible {
 
 .photos {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 24px;
 }
 
@@ -1044,10 +1078,6 @@ a.project:focus-visible {
   }
 }
 
-.frame[data-gallery="stack"] .photos {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .frame[data-gallery="strip"] .photos {
   display: flex;
   overflow-x: auto;
@@ -1069,9 +1099,23 @@ a.project:focus-visible {
   object-fit: cover;
 }
 
+.tall,
+.half {
+  grid-column: span 3;
+}
+
+.third {
+  grid-column: span 2;
+}
+
+.large {
+  grid-column: span 4;
+}
+
 .full,
 .wide,
-.tall:only-child {
+.tall:only-child,
+.frame[data-gallery="stack"] .photos figure {
   grid-column: 1 / -1;
 }
 
@@ -1213,6 +1257,10 @@ a.project:focus-visible {
   max-width: 100%;
   height: auto;
   border-radius: var(--radius);
+}
+
+.inline[data-sized] > img {
+  width: 100%;
 }
 
 .inline audio {
@@ -1841,6 +1889,18 @@ a.project:focus-visible {
 
   .photos {
     gap: 16px;
+  }
+
+  .third {
+    grid-column: span 3;
+  }
+
+  .large {
+    grid-column: 1 / -1;
+  }
+
+  .inline[data-sized] {
+    min-width: 60%;
   }
 
   .skills > div {

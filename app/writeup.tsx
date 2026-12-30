@@ -44,7 +44,7 @@ const fileName = (url: string) => decodeURIComponent(url.split(/[?#]/)[0].split(
 
 /** One picture, video, sound, file, frame, 3D model or button. `bare` leaves out a file's name, for the editor's own field. */
 export function Media({ type, text, bare }: { type: BlockType; text: string; bare?: boolean }) {
-  const { urls, caption } = readMedia(type, text);
+  const { urls, caption, width } = readMedia(type, text);
   const [url = "", other = ""] = urls.map(cleanUrl);
   if (!url || (type === "compare" && !other)) return null;
   if (type === "button")
@@ -57,7 +57,7 @@ export function Media({ type, text, bare }: { type: BlockType; text: string; bar
       </div>
     );
   return (
-    <figure className={styles.inline}>
+    <figure className={styles.inline} data-sized={width ? "" : undefined} style={width ? { width: `${width}%` } : undefined}>
       {type === "photo" && <img src={url} alt={caption} loading="lazy" />}
       {type === "video" && <Video src={url} title={caption} />}
       {type === "audio" && <audio src={url} controls preload="metadata" />}

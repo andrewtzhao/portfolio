@@ -44,7 +44,7 @@ export function LinkIcon({ url }: { url: string }) {
 
 /** Upright photos sit two to a row, unless you chose a size. */
 export const photoClass = ({ size, width, height }: SiteImage) =>
-  size === "wide" ? styles.full : size === "half" ? styles.half : height > width ? styles.tall : styles.wide;
+  size === "wide" ? styles.full : size ? styles[size] : height > width ? styles.tall : styles.wide;
 
 /** A project's picture on the home page. A video plays on top of it. */
 export function Cover({ image, play, eager }: { image: SiteImage; play: "hover" | "loop" | "off"; eager?: boolean }) {

@@ -4,7 +4,7 @@ export type { Style };
 
 export type SiteLink = { label: string; url: string };
 
-export type SiteImage = { src: string; width: number; height: number; caption: string; size?: "wide" | "half"; /** A video this picture stands for: an uploaded file, or a YouTube or Vimeo link. */ video?: string };
+export type SiteImage = { src: string; width: number; height: number; caption: string; size?: "wide" | "large" | "half" | "third"; /** The whole photo, and the part of it that was kept, from 0 to 1. */ from?: { src: string; width: number; height: number; box: { x: number; y: number; w: number; h: number } }; /** A video this picture stands for: an uploaded file, or a YouTube or Vimeo link. */ video?: string };
 
 /** A 3D model, stored as .glb. The sizes in the file, times 1000, are in `unit`. */
 export type SiteModel = { src: string; unit: "mm" | "in" };

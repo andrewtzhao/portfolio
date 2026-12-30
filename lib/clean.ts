@@ -36,15 +36,27 @@ export function cleanUrl(value: unknown): string {
   }
 }
 
+/** The photo a cropped one was cut from. */
+function cleanCut(value: unknown): SiteImage["from"] {
+  const v = dict(value);
+  const src = text(v.src, 1000);
+  const [width, height] = [v.width, v.height].map((n) => Math.round(Number(n)));
+  const b = dict(v.box);
+  const [x, y, w, h] = [b.x, b.y, b.w, b.h].map(Number);
+  const inside = [x, y].every((n) => n >= 0 && n < 1) && [w, h].every((n) => n > 0 && n <= 1);
+  return UPLOAD.test(src) && width > 0 && height > 0 && inside ? { src, width, height, box: { x, y, w, h } } : undefined;
+}
+
 function cleanImage(value: unknown): SiteImage | null {
   const v = dict(value);
   const src = text(v.src, 1000);
   const width = Math.round(Number(v.width));
   const height = Math.round(Number(v.height));
   if (!UPLOAD.test(src) || !(width > 0) || !(height > 0)) return null;
-  const size = v.size === "wide" || v.size === "half" ? { size: v.size as "wide" | "half" } : {};
+  const size = ["wide", "large", "half", "third"].includes(v.size as string) ? { size: v.size as SiteImage["size"] } : {};
+  const from = cleanCut(v.from);
   const video = cleanUrl(v.video);
-  return { src, width, height, caption: text(v.caption, 1000), ...size, ...(video && { video }) };
+  return { src, width, height, caption: text(v.caption, 1000), ...size, ...(from && { from }), ...(video && { video }) };
 }
 
 function cleanModel(value: unknown): SiteModel | null {

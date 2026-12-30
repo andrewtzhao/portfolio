@@ -6,12 +6,17 @@ import { Video } from "@/app/video";
 import site from "@/app/site.module.css";
 import type { SiteImage } from "@/lib/types";
 import styles from "./admin.module.css";
+import { canCrop, Cropper, PullCorner } from "./crop";
 import { MenuButton, type MenuItem } from "./menu";
 import { RichEdit } from "./rich-edit";
 import { cx, FileButton, Icon, IconButton, moveTo, useFileDrop, useReorder, useUploads } from "./ui";
 import { ACCEPT, linkVideo, uploadMedia } from "./upload";
 
 const src = (image: SiteImage) => image.src;
+
+/** How much of a row each width takes. */
+const WIDTHS = { third: 1 / 3, half: 1 / 2, large: 2 / 3, wide: 1 } as const;
+const widthOf = (part: number) => (Object.keys(WIDTHS) as (keyof typeof WIDTHS)[]).find((key) => WIDTHS[key] === part);
 
 /** Photos and videos, in the same rows visitors see. */
 export function EditPhotos({
@@ -35,6 +40,8 @@ export function EditPhotos({
   const { busy, error, run } = useUploads();
   const [percent, setPercent] = useState(0);
   const [link, setLink] = useState<string | null>(null);
+  const [cropping, setCropping] = useState("");
+  const [live, setLive] = useState<{ src: string; part: number } | null>(null);
 
   const add = (files: File[]) => {
     if (busy) return;
@@ -64,8 +71,10 @@ export function EditPhotos({
               checked: image.size === value,
               run: () => patch({ size: value }),
             });
+            const shown = live?.src === image.src ? { ...image, size: widthOf(live.part) } : image;
+            const part = WIDTHS[image.size ?? (image.height > image.width && images.length > 1 ? "half" : "wide")];
             return (
-              <figure key={image.src} data-item data-fields {...itemProps(image.src)} className={cx(photoClass(image), styles.item)}>
+              <figure key={image.src} data-item data-fields {...itemProps(image.src)} className={cx(photoClass(shown), styles.item)} data-resizing={shown === image ? undefined : ""}>
                 <div className={styles.photoFrame}>
                   {image.video ? (
                     <Video src={image.video} poster={image.src} title={image.caption} />
@@ -86,14 +95,25 @@ export function EditPhotos({
                         ...(cover && (onCover || i > 0) ? [{ name: "Make it the cover", icon: "star" as const, run: () => (onCover ? onCover(image) : to(0)) }] : []),
                         ...(i > 0 ? [{ name: "Move earlier", icon: "toLeft" as const, run: () => to(i - 1) }] : []),
                         ...(i < images.length - 1 ? [{ name: "Move later", icon: "toRight" as const, run: () => to(i + 1) }] : []),
+                        ...(canCrop(image) ? [{ name: "Crop", icon: "crop" as const, run: () => setCropping(image.src) }] : []),
                         size("Automatic", undefined),
                         size("Full width", "wide"),
+                        size("Two thirds", "large"),
                         size("Half width", "half"),
+                        size("One third", "third"),
                         ...(i === 0 && !onCover && extra ? extra : []),
                         { name: "Remove", icon: "trash", group: "This", danger: true, run: () => onChange((now) => now.filter((x) => x.src !== image.src)) },
                       ]}
                     />
                   </div>
+                  <PullCorner
+                    name={`${image.video ? "video" : "photo"} ${i + 1}`}
+                    size={part}
+                    sizes={Object.values(WIDTHS)}
+                    onLive={(to) => setLive(to === null ? null : { src: image.src, part: to })}
+                    onSize={(to) => patch({ size: widthOf(to) })}
+                  />
+                  {cropping === image.src && <Cropper image={image} onDone={patch} onClose={() => setCropping("")} />}
                 </div>
                 <figcaption>
                   <RichEdit id={`${key}-caption`} label={`Caption ${i + 1}`} placeholder="Caption" optional max={1000} value={image.caption} onChange={(caption) => patch({ caption })} />
@@ -147,6 +167,8 @@ export function EditPhotos({
 /** A project's cover while it is shown before the title. */
 export function EditCover({ id, image, extra, onChange }: { id: string; image: SiteImage; extra: MenuItem[]; onChange: (change: (now: SiteImage[]) => SiteImage[]) => void }) {
   const key = `${id}-${image.src}`;
+  const [cropping, setCropping] = useState(false);
+  const patch = (change: Partial<SiteImage>) => onChange((now) => now.map((x) => (x.src === image.src ? { ...x, ...change } : x)));
   return (
     <figure data-item data-fields data-area="gallery" className={cx(site.projectCover, styles.item)}>
       <div className={styles.photoFrame}>
@@ -159,11 +181,13 @@ export function EditCover({ id, image, extra, onChange }: { id: string; image: S
             icon="more"
             items={() => [
               ...(image.caption || image.video ? [] : [{ name: "Add a caption", icon: "text" as const, run: () => document.getElementById(`${key}-caption`)?.focus() }]),
+              ...(canCrop(image) ? [{ name: "Crop", icon: "crop" as const, run: () => setCropping(true) }] : []),
               ...extra,
               { name: "Remove", icon: "trash", group: "This", danger: true, run: () => onChange((now) => now.filter((x) => x.src !== image.src)) },
             ]}
           />
         </div>
+        {cropping && <Cropper image={image} onDone={patch} onClose={() => setCropping(false)} />}
       </div>
       {!image.video && (
         <figcaption>
@@ -174,7 +198,7 @@ export function EditCover({ id, image, extra, onChange }: { id: string; image: S
             optional
             max={1000}
             value={image.caption}
-            onChange={(caption) => onChange((now) => now.map((x) => (x.src === image.src ? { ...x, caption } : x)))}
+            onChange={(caption) => patch({ caption })}
           />
         </figcaption>
       )}

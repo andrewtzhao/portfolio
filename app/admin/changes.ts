@@ -1,7 +1,7 @@
 import { isCode, MEDIA, parseBlocks, readMedia, readMore, type Block } from "@/lib/blocks";
 import { homeTiles, sectionOrder } from "@/lib/projects";
 import { RANGES, type RangeKey, type Style } from "@/lib/style";
-import type { Experience, Project, Section, SectionItem, Site, SiteLink } from "@/lib/types";
+import type { Experience, Project, Section, SectionItem, Site, SiteImage, SiteLink } from "@/lib/types";
 import { plainText } from "@/lib/rich";
 import { exactName, exactValue, styleName, styleValue } from "./style-panel";
 
@@ -79,6 +79,14 @@ function links(was: SiteLink[], is: SiteLink[]): { before: string; after: string
   return { before, after };
 }
 
+/** What happened to photos when none were added or removed. */
+function sayPhotos(was: SiteImage[], is: SiteImage[]) {
+  const whole = (i: SiteImage) => i.from?.src ?? i.src;
+  if (was.some((i, n) => whole(i) !== whole(is[n]))) return "Changed or moved";
+  const did = [was.some((i, n) => i.src !== is[n].src) && "cropped", was.some((i, n) => i.size !== is[n].size) && "resized", was.some((i, n) => i.caption !== is[n].caption) && "new caption"].filter(Boolean).join(", ");
+  return did ? did[0].toUpperCase() + did.slice(1) : "Changed";
+}
+
 /** Everything that is different between two versions of the site. */
 export function findChanges(saved: Site, now: Site): Change[] {
   const out: Change[] = [];
@@ -136,7 +144,7 @@ export function findChanges(saved: Site, now: Site): Change[] {
         else if (field === "links") add({ ...base, what: "Links", ...links(old1 as SiteLink[], value as SiteLink[]) });
         else if (field === "images") {
           const [a, b] = [(old1 as unknown[]).length, (value as unknown[]).length];
-          add({ ...base, what: "Photos and videos", before: a > b ? `${a - b} removed` : "", after: a === b ? "Changed or moved" : b > a ? `${b - a} added` : "" });
+          add({ ...base, what: "Photos and videos", before: a > b ? `${a - b} removed` : "", after: a === b ? sayPhotos(old1 as SiteImage[], value as SiteImage[]) : b > a ? `${b - a} added` : "" });
         } else if (field === "items") {
           const say = (all: unknown) => (all as SectionItem[]).map((i) => [i.title, i.date, i.detail].filter(Boolean).map(plainText).join(", ") || "Empty entry");
           const [before, after] = differ(say(old1), say(value));

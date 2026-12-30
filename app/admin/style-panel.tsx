@@ -1,15 +1,16 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { COLORS, DEFAULT_STYLE, FONT_IDS, FONTS, fontStyle, type FontId, type FontPick, RANGES, type RangeKey, type Style } from "@/lib/style";
+import { COLORS, DEFAULT_STYLE, FONT_IDS, FONTS, fontStyle, type FontId, type FontPick, RANGES, type RangeKey, type Style, titleSize } from "@/lib/style";
 import type { OwnFont, SiteImage } from "@/lib/types";
 import styles from "./admin.module.css";
 import { uploadFile } from "./actions";
+import { canCrop, Cropper } from "./crop";
 import { MenuButton } from "./menu";
 import { cx, FileButton, Icon, IconButton, useUploads, type IconName } from "./ui";
 import { uploadPhoto } from "./upload";
 
-type Settings = Omit<Style, "color" | "pageColor" | "inkColor" | "exact" | "version" | "headingFont" | "bodyFont">;
+type Settings = Omit<Style, "color" | "pageColor" | "inkColor" | "gradientFrom" | "gradientTo" | "exact" | "version" | "headingFont" | "bodyFont">;
 
 /* Small drawings of what each choice does. */
 
@@ -41,7 +42,17 @@ const OPTIONS: Options = {
     choices: {
       plain: ["Plain", draw([page, box(9, 8, 13, 2.5), box(9, 13, 9, 2, 0.4)])],
       solid: ["Color", draw([page, box(4, 3, 32, 13, 1, 2)])],
+      gradient: ["Gradient", draw([page, ...[0, 1, 2, 3, 4].map((i) => box(4 + i * 6.4, 3, 6.6, 13, 1 - i * 0.2, 0))])],
       photo: ["Photo", draw([page, <path key="p" d="M5 21l8-9 6 6 4-4 12 10v2H5z" />, <circle key="c" cx="27" cy="9" r="2.5" />])],
+    },
+  },
+  gradientWay: {
+    name: "Gradient direction",
+    choices: {
+      down: ["Down", draw([0, 1, 2, 3].map((i) => box(4, 3 + i * 6, 32, 6.2, 1 - i * 0.25, 0)))],
+      across: ["Across", draw([0, 1, 2, 3].map((i) => box(4 + i * 8, 3, 8.2, 24, 1 - i * 0.25, 0)))],
+      diagonal: ["Diagonal", draw([<path key="a" d="M4 3h14L4 17z" />, <path key="b" d="M18 3h14L4 27V17z" opacity=".6" />, <path key="c" d="M32 3h4v24H4z" opacity=".25" />])],
+      glow: ["Glow", draw([box(4, 3, 32, 24, 0.2, 0), <path key="a" d="M6 3a14 17 0 0 0 28 0z" opacity=".5" />, <path key="b" d="M12 3a8 9 0 0 0 16 0z" />])],
     },
   },
   headerSize: {
@@ -425,6 +436,7 @@ const OPTIONS: Options = {
 const EXACT: Record<RangeKey, { name: string; unit: string; base: (s: Style) => number }> = {
   name: { name: "Name size", unit: "px", base: (s) => ({ small: 30, medium: 44, large: 64, huge: 112 })[s.nameSize] },
   text: { name: "Text size", unit: "px", base: (s) => ({ small: 14, medium: 15, large: 17 })[s.textSize] },
+  title: { name: "Title size", unit: "px", base: titleSize },
   leading: { name: "Line height", unit: "", base: () => 1.6 },
   tracking: { name: "Letter spacing", unit: "em", base: () => 0 },
   portrait: { name: "Photo size", unit: "px", base: () => 104 },
@@ -439,6 +451,8 @@ const OTHER_NAMES: Record<string, string> = {
   color: "Main color",
   pageColor: "Background color",
   inkColor: "Text color",
+  gradientFrom: "Gradient start",
+  gradientTo: "Gradient end",
   headingFont: "Heading font",
   bodyFont: "Text font",
 };
@@ -467,18 +481,18 @@ const GROUPS: Group[] = [
     icon: "text",
     name: "Text",
     on: "both",
-    main: ["headingFont", "bodyFont", { exact: "text" }, { exact: "name" }, "weight"],
+    main: ["headingFont", "bodyFont", { exact: "title" }, { exact: "text" }, { exact: "name" }, "weight"],
     more: ["headings", { exact: "leading" }, { exact: "tracking" }, "slant", "letterCase"],
   },
   { id: "layout", icon: "page", name: "Page", on: "both", main: ["arrange", { exact: "column" }, { exact: "space" }, "nav"], more: ["sectionLayout", "sectionLines"] },
-  { id: "header", icon: "header", name: "Header", on: "both", main: ["header", "align", "links"], more: ["headerSize", "headerLine", "portrait", { exact: "portrait" }, "portraitSide"] },
+  { id: "header", icon: "header", name: "Header", on: "both", main: ["header", "gradientWay", "align", "links"], more: ["headerSize", "headerLine", "portrait", { exact: "portrait" }, "portraitSide"] },
   {
     id: "projects",
     icon: "photo",
     name: "Projects",
     on: "site",
     main: ["layout", "photoShape", "card", "status"],
-    more: [{ exact: "gap" }, "hover", "coverVideo", "photoFit", "photoEdge", "photoColor", "years", "summaries", "tools"],
+    more: [{ exact: "title" }, { exact: "text" }, { exact: "gap" }, "hover", "coverVideo", "photoFit", "photoEdge", "photoColor", "years", "summaries", "tools"],
   },
   { id: "experience", icon: "work", name: "Experience", on: "site", main: ["jobs", { exact: "logo" }, "dates"], more: ["logoShape", "logoColor", "jobLines"] },
   {
@@ -493,16 +507,16 @@ const GROUPS: Group[] = [
 
 /** What shows when you click a part of the page, by its data-area. */
 const AREAS: Record<string, Set> = {
-  header: { name: "Header", main: ["header", "align", { exact: "name" }, "headingFont"], more: ["weight", "headerSize", "headerLine", "letterCase", "slant"] },
+  header: { name: "Header", main: ["header", "gradientWay", "align", { exact: "name" }, "headingFont"], more: ["weight", "headerSize", "headerLine", "letterCase", "slant"] },
   photo: { name: "Your photo", main: ["portrait", { exact: "portrait" }, "portraitSide"] },
   links: { name: "Links", main: ["links"] },
   projects: GROUPS[4],
   experience: GROUPS[5],
-  section: { name: "Section", main: ["headings", "sectionLayout", "sectionLines", { exact: "space" }] },
+  section: { name: "Section", main: [{ exact: "title" }, { exact: "text" }, "headings", "sectionLayout", "sectionLines", { exact: "space" }] },
   gallery: { name: "Photos and videos", main: ["projectCover", "gallery", "videoPlay", { exact: "radius" }], more: ["photoEdge", "photoColor"] },
   model: { name: "3D model", main: ["modelLook", "modelBack", "modelSizes", "modelSpin"] },
   facts: { name: "Details", main: ["facts"] },
-  writing: { name: "Writing", main: ["bodyFont", { exact: "text" }, { exact: "leading" }, "projectLayout"], more: ["headingFont", "headings", { exact: "tracking" }] },
+  writing: { name: "Writing", main: ["bodyFont", { exact: "title" }, { exact: "text" }, { exact: "leading" }, "projectLayout"], more: ["headingFont", "headings", { exact: "tracking" }] },
 };
 /** These only do something on the home page. */
 /** These do nothing on the bento grid. */
@@ -584,6 +598,7 @@ export function StylePanel({
   onClose: () => void;
 }) {
   const [open, setOpen] = useState("look");
+  const [cropping, setCropping] = useState(false);
   const [more, setMore] = useState("");
   const [query, setQuery] = useState(start);
   const { busy, error, run } = useUploads();
@@ -609,12 +624,12 @@ export function StylePanel({
   const changed = (key: keyof Style) => (one ? key in own : own[key] !== DEFAULT_STYLE[key]);
 
   const usable = (row: Row) =>
-    !(one && HOME_ONLY.includes(row)) && !(value.arrange === "bento" && NOT_BENTO.includes(row)) && !(row === "theme" && value.page === "custom") && !(RARE.includes(row) && !changed(row as keyof Style));
+    !(row === "gradientWay" && value.header !== "gradient") && !(row === "headerLine" && value.header === "gradient") && !(one && HOME_ONLY.includes(row)) && !(value.arrange === "bento" && NOT_BENTO.includes(row)) && !(row === "theme" && value.page === "custom") && !(RARE.includes(row) && !changed(row as keyof Style));
 
   const resetButton = (on: boolean, name: string, onClick: () => void) =>
     on && <IconButton icon="undo" label={`${name}: ${resetName.toLowerCase()}`} data-tip={resetName} onClick={onClick} />;
 
-  const colorPick = (key: "pageColor" | "inkColor", name: string) => (
+  const colorPick = (key: "pageColor" | "inkColor" | "gradientFrom" | "gradientTo", name: string) => (
     <input className={styles.colorPick} type="color" aria-label={name} value={value[key]} onChange={(e) => set({ [key]: e.target.value })} />
   );
 
@@ -657,6 +672,13 @@ export function StylePanel({
         </div>
         {item === "page" && value.page === "custom" && colorPick("pageColor", "Background color")}
         {item === "ink" && value.ink === "custom" && colorPick("inkColor", "Text color")}
+        {item === "header" && value.header === "gradient" && (
+          <div className={styles.twoColors}>
+            {colorPick("gradientFrom", "Gradient start")}
+            {colorPick("gradientTo", "Gradient end")}
+            <IconButton icon="swap" label="Swap colors" onClick={() => set({ gradientFrom: value.gradientTo, gradientTo: value.gradientFrom })} />
+          </div>
+        )}
         {item === "header" && value.header === "photo" && !one && (
           <div className={styles.panelActions}>
             <FileButton
@@ -675,6 +697,8 @@ export function StylePanel({
               <Icon name={busy ? "wait" : "upload"} />
               {banner ? "Change photo" : "Choose a photo"}
             </FileButton>
+            {banner && canCrop(banner) && <IconButton icon="crop" label="Crop header photo" disabled={busy} onClick={() => setCropping(true)} />}
+            {banner && cropping && <Cropper image={banner} onDone={(cut) => onBanner({ ...banner, ...cut })} onClose={() => setCropping(false)} />}
             {banner && <IconButton icon="trash" label="Remove header photo" disabled={busy} onClick={() => onBanner(null)} />}
           </div>
         )}
